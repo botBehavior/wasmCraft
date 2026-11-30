@@ -1,0 +1,2 @@
+lua opens an interactive Lua prompt. Type an expression to see its value, or any statement to run it.
+Call exit() to leave.

@@ -1,0 +1,20 @@
+# Guest programs: built for wasm32-unknown-unknown by scripts/build-guests.sh.
+[workspace]
+members = ["sdk", "lua-os", "examples/hello", "examples/fleet-dashboard", "examples/fleet-quarry"]
+exclude = ["vendor"]
+resolver = "3"
+
+# rilua with fixes we need before they're upstream; see vendor/README.md.
+[patch.crates-io]
+rilua = { path = "vendor/rilua" }
+
+[workspace.package]
+edition = "2024"
+license = "Apache-2.0"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

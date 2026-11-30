@@ -1,0 +1,5 @@
+Turtles are robots that move, dig, place blocks and carry 16 slots of items.
+turtle.forward(), back(), up(), down(), turnLeft(), turnRight() move; they use fuel.
+turtle.dig(), digUp(), digDown() mine; place(), placeUp(), placeDown() build from the selected slot.
+turtle.select(n) picks a slot; turtle.refuel() burns the selected item as fuel.
+Try: refuel, tunnel <length>, excavate <diameter>, go forward 3, dance.

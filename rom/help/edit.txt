@@ -1,0 +1,3 @@
+edit <file> opens a file in the editor.
+Arrow keys move, Home/End jump within a line, Page Up/Down move a screen.
+Press Ctrl to open the menu: Save, Run or Exit (arrows to pick, Enter to choose).

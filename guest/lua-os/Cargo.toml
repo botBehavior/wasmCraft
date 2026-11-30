@@ -1,0 +1,14 @@
+[package]
+name = "lua-os"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "The default wasmCraft OS: a Lua 5.1 interpreter that boots /rom/bios.lua"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+wasmcraft-sdk = { path = "../sdk" }
+rilua = { version = "=0.1.27", default-features = false }

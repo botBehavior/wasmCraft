@@ -1,0 +1,5 @@
+Welcome to wasmCraft OS!
+Type "programs" to see the programs you can run, and "help <program>" for help on one.
+Type "edit <file>" to write a program, then run it by typing its name.
+Hold Ctrl+T to stop a program, Ctrl+R to reboot, Ctrl+S to shut down.
+Type "help index" for every help page.

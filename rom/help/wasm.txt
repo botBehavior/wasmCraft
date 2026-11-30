@@ -1,0 +1,3 @@
+Every wasmCraft computer is a WebAssembly machine; this Lua OS is just its default program.
+Programs written in Rust or C and compiled to wasm32 run with "wasm <file.wasm>".
+See the wasmcraft-sdk crate for the machine interface.
