@@ -1,0 +1,2 @@
+copy <source> <destination> copies a file or directory (alias cp).
+Wildcards work: copy *.lua disk/

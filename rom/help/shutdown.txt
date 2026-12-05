@@ -1,0 +1,2 @@
+shutdown turns the computer off. Right-click it to turn it on again.
+Holding Ctrl+S for a second does the same.

@@ -1,0 +1,1 @@
+list [dir] lists the files in a directory (alias ls, dir). Directories are green.

@@ -1,0 +1,4 @@
+redstone probe shows the redstone power coming into each side.
+redstone set <side> <true|false|0-15> sets the power a side gives out.
+redstone pulse <side> <count> <period> pulses a side on and off.
+Sides: top bottom left right front back (alias rs).

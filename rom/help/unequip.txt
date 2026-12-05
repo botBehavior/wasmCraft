@@ -1,0 +1,1 @@
+unequip <left|right> takes off what's on that side and puts it in the turtle's inventory.

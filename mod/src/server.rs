@@ -249,6 +249,13 @@ fn to_facing(d: Direction) -> Facing {
     }
 }
 
+/// The way a turtle faces when a player places it: away from them, as in CC. Its block, like a
+/// computer's, faces the player.
+fn placed_facing(block_front: Direction) -> Facing {
+    let toward_player = to_facing(block_front);
+    toward_player.left().left()
+}
+
 fn to_direction(f: Facing) -> Direction {
     match f {
         Facing::North => Direction::North,
@@ -737,7 +744,7 @@ pub fn tick_machine(host: &mut dyn ServerHost, pos: [i32; 3], saved: &Saved, tur
                 // A crafted turtle that comes with tools: a new computer, already equipped.
                 Some(Handover { id: None, tools, .. }) => {
                     let id = allocate_id(&s.root, "next_id", &mut s.next_id)?;
-                    let mut body = Turtle::new(pos, to_facing(block_front));
+                    let mut body = Turtle::new(pos, placed_facing(block_front));
                     let tool = |t: Option<String>| t.map(|item| Stack::new(item, 1, 1));
                     body.left = tool(tools.0.clone());
                     body.right = tool(tools.1.clone());
@@ -763,7 +770,7 @@ pub fn tick_machine(host: &mut dyn ServerHost, pos: [i32; 3], saved: &Saved, tur
         let root = s.root.clone();
         let host_ref = s.host.clone();
         if turtle && !s.turtles.contains_key(&id) {
-            let body = load_turtle(&root, id, pos, to_facing(block_front));
+            let body = load_turtle(&root, id, pos, placed_facing(block_front));
             s.turtles.insert(id, Arc::new(Mutex::new(body)));
         }
         let body = s.turtles.get(&id).cloned();
@@ -772,6 +779,10 @@ pub fn tick_machine(host: &mut dyn ServerHost, pos: [i32; 3], saved: &Saved, tur
         if let Some(body) = &body {
             let mut body = body.lock().unwrap();
             body.pos = pos;
+            // A turtle a player just placed again (from its item) faces away from them.
+            if turtle && adopted && !carrying_inventory {
+                body.facing = placed_facing(block_front);
+            }
             // The container is where the turtle's items live (players and hoppers change it); a turtle
             // that just moved brings its items to its new, empty block.
             if let (Some(slots), false) = (saved.slots.as_ref(), carrying_inventory) {

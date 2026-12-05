@@ -1,0 +1,2 @@
+go <direction> [distance] ... moves the turtle. Directions: forward back up down left right.
+Example: go forward 3 up 2 right

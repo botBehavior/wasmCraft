@@ -7,6 +7,8 @@ if topic == "index" then
   textutils.tabulate(topics)
   return
 end
+-- An alias (ls, cp, rm...) has its program's page.
+topic = shell.aliases()[topic] or topic
 local path = "rom/help/" .. topic .. ".txt"
 if not fs.exists(path) then
   print("No help available")

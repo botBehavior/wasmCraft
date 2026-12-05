@@ -1,0 +1,3 @@
+chat [name] talks to every computer in modem range running chat.
+Needs a wireless modem beside the computer (or equipped on a turtle).
+Type a line and press Enter to send it. Hold Ctrl+T to leave.

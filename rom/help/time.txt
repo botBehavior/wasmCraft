@@ -1,0 +1,1 @@
+time prints the time of day and the day number in this world.

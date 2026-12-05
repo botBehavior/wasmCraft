@@ -1,0 +1,1 @@
+tunnel <length> digs a tunnel 3 wide and 2 high, straight ahead, length blocks long, keeping what it mines. It needs a pickaxe (craft a Mining Turtle: turtle + diamond pickaxe) and fuel (refuel all). A turtle you place faces away from you.

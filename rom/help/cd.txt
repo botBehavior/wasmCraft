@@ -1,0 +1,1 @@
+cd <dir> changes the shell's directory. cd .. goes up one; cd / goes to the top.

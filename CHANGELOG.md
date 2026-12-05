@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.1 (alpha)
+
+Fixes for what 0.1.0 got wrong in play.
+
+- **Typing no longer falls behind.** Each key went to the server as its own payload, and the game
+  delivers about one a tick; anyone typing at speed built a backlog that made the terminal look frozen
+  for seconds at a time. Keys now go once a tick, together.
+- **Turtles face away from you when placed**, as in CC. They faced the player, so `tunnel` and
+  `go forward` drove back toward you.
+- **`turtle.suck()` picks up dropped items** in front of, above or below the turtle when there's no
+  container there, as in CC.
+- **Help for every program**: `help <program>` had pages for only five topics. `help` also follows
+  aliases (`help ls`).
+
+Clients and servers must both run 0.1.1: the terminal's input payload changed.
+
 ## 0.1.0 (alpha)
 
 The first public release, for Horizon on Minecraft 26.3 (Horizon revision `f1bb66f`).

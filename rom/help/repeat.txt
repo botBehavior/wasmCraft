@@ -1,0 +1,1 @@
+repeat passes rednet messages on through every modem on this computer, so computers out of each other's range can still talk. It runs until you hold Ctrl+T.

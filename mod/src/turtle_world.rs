@@ -68,6 +68,40 @@ fn is_air(name: &str) -> bool {
 }
 
 impl GameTurtle<'_> {
+    /// Up to `limit` items from a dropped item entity in the block at `pos`.
+    fn pick_up(&mut self, pos: Pos, limit: u32) -> Option<Stack> {
+        if limit == 0 {
+            return None;
+        }
+        let [x, y, z] = pos.map(f64::from);
+        let found = self.level.entities_in(&*self.host, [x, y, z], [x + 1.0, y + 1.0, z + 1.0])?;
+        for e in found {
+            let Some(item) = self.host.item_entity(e) else { continue };
+            let Some(stack) = item.stack(&*self.host) else { continue };
+            let count = stack.count();
+            if count == 0 {
+                continue;
+            }
+            let take = count.min(limit);
+            let mut taken = stack.clone();
+            taken.set_count(take).ok()?;
+            let picked = to_stack(&*self.host, &taken)?;
+            if take == count {
+                if !e.discard(self.host) {
+                    continue;
+                }
+            } else {
+                let mut rest = stack;
+                rest.set_count(count - take).ok()?;
+                if !matches!(item.set_stack(self.host, rest), Ok(true)) {
+                    continue;
+                }
+            }
+            return Some(picked);
+        }
+        None
+    }
+
     fn state_string(&self, pos: Pos) -> Option<String> {
         let state = self.level.block_state(&*self.host, pos)?;
         self.host.block_state_string(state)
@@ -194,7 +228,10 @@ impl TurtleWorld for GameTurtle<'_> {
 
     fn extract(&mut self, pos: Pos, from: Pos, limit: u32) -> Option<Stack> {
         let side = Some(facing_from(pos, from));
-        let cap = self.level.capability(self.host, &mod_api::ITEMS, pos, side)?;
+        let Some(cap) = self.level.capability(self.host, &mod_api::ITEMS, pos, side) else {
+            // No container there: pick up an item lying in that block, as CC's suck does.
+            return self.pick_up(pos, limit);
+        };
         mod_api::run_transaction(self.host, |host, tx| {
             for i in 0..cap.size(host) {
                 let Some(resource) = cap.resource(host, i) else { continue };

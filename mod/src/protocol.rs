@@ -125,6 +125,16 @@ pub struct Input {
     pub text: String,
 }
 
+/// Everything a player did at a terminal since the last send, in order: one payload a tick, however
+/// fast they type (each key is a press, a character and a release).
+#[derive(PayloadCodec, Clone, Debug)]
+pub struct Inputs {
+    pub inputs: Vec<Input>,
+}
+
+/// The most inputs one [`Inputs`] carries; more wait for the next send.
+pub const MAX_INPUTS: usize = 64;
+
 pub mod kind {
     pub const KEY: i32 = 0;
     pub const KEY_REPEAT: i32 = 1;

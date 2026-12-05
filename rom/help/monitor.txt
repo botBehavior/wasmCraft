@@ -1,0 +1,2 @@
+monitor <side> <program> [args] runs a program with its output on the monitor on that side.
+Put monitors together to make a bigger screen. Example: monitor top hello

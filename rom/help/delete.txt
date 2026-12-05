@@ -1,0 +1,2 @@
+delete <paths...> deletes files and directories (alias rm). Wildcards work.
+There is no undo.

@@ -1,0 +1,1 @@
+eject <side> takes the floppy disk out of the disk drive on that side.

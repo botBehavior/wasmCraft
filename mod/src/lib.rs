@@ -39,7 +39,7 @@ static OPEN: OnceLock<ToClient<Open>> = OnceLock::new();
 static FRAME: OnceLock<ToClient<Frame>> = OnceLock::new();
 static MONITOR_FRAME: OnceLock<ToClient<protocol::MonitorFrame>> = OnceLock::new();
 static TURTLE_VIEW: OnceLock<ToClient<protocol::TurtleView>> = OnceLock::new();
-static INPUT: OnceLock<ToServer<Input>> = OnceLock::new();
+static INPUT: OnceLock<ToServer<protocol::Inputs>> = OnceLock::new();
 
 pub(crate) fn send_open(host: &mut dyn ServerHost, player: u128, open: &Open) {
     if let (Some(token), Some(p)) = (OPEN.get(), host.player(player)) {
@@ -61,16 +61,17 @@ pub(crate) fn send_turtle(host: &mut dyn ServerHost, player: mod_api::PlayerRef,
         let _ = token.send(host, player, view);
     }
 }
-pub(crate) fn send_input(host: &mut dyn ClientHost, input: &Input) {
-    if let Some(token) = INPUT.get() {
-        let _ = token.send(host, input);
-    }
-}
-
+/// Send what the player typed since the last tick, as one payload: the game delivers a mod's payloads
+/// about one a tick, so a payload per key fell behind anyone typing at speed.
 fn flush_input(host: &mut dyn ClientHost) {
-    let outbox = std::mem::take(&mut *client::OUTBOX.lock().unwrap());
-    for input in &outbox {
-        send_input(host, input);
+    let Some(token) = INPUT.get() else { return };
+    let batch: Vec<Input> = {
+        let mut outbox = client::OUTBOX.lock().unwrap();
+        let n = outbox.len().min(protocol::MAX_INPUTS);
+        outbox.drain(..n).collect()
+    };
+    if !batch.is_empty() {
+        let _ = token.send(host, &protocol::Inputs { inputs: batch });
     }
 }
 
@@ -407,11 +408,13 @@ impl Hooks for WasmCraft {
             }
             Ok(())
         });
-        let input = view.play_to_server_typed::<Input>(PayloadId("wasmcraft:input".into()), |input, cx| {
+        let input = view.play_to_server_typed::<protocol::Inputs>(PayloadId("wasmcraft:inputs".into()), |batch, cx| {
             let player = cx.player().map_err(|e| format!("{e:?}"))?;
             let uuid = player.uuid();
             let host = cx.server_host().map_err(|e| format!("{e:?}"))?;
-            server::input(host, uuid, &input);
+            for input in batch.inputs.iter().take(protocol::MAX_INPUTS) {
+                server::input(host, uuid, input);
+            }
             Ok(())
         });
         let monitor = view.play_to_client_typed::<protocol::MonitorFrame>(PayloadId("wasmcraft:monitor".into()), |frame, _| {
@@ -564,10 +567,9 @@ impl Hooks for WasmCraft {
         client::TERMINAL.lock().unwrap().uploaded = None;
     }
 
-    /// Every frame: send the keys typed since the last one, so typing doesn't wait for a tick.
+    /// Every frame: show the newest image a computer drew.
     fn render_frame_pre(&self, host: &mut dyn ClientHost, _: &mut RenderFramePreEvent) {
         client::upload_graphics(host);
-        flush_input(host);
     }
 
     fn client_tick_pre(&self, host: &mut dyn ClientHost, _: &mut ClientTickPreEvent) {

@@ -1,0 +1,1 @@
+peripherals lists everything attached to this computer, by side: monitors, disk drives, modems.

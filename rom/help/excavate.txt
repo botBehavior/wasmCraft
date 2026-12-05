@@ -1,0 +1,3 @@
+excavate <size> digs a square shaft size x size, straight down until it reaches something it can't dig (bedrock), then comes back up and drops what it mined behind where it started.
+Put a chest behind the turtle to catch the items. It needs fuel: refuel all first.
+The shaft goes forward from the turtle and to its left.

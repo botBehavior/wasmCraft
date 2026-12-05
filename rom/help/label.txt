@@ -1,0 +1,2 @@
+label get shows this computer's label; label set <text> gives it one; label clear removes it.
+Add a drive side to label a floppy disk: label set left My Disk A labelled computer or turtle keeps its label (and its files) when you break and place it again.

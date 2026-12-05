@@ -1,0 +1,3 @@
+alias lists the shell's aliases (short names for programs).
+alias <name> <program> makes one; alias <name> removes it.
+Built in: ls/dir = list, cp = copy, mv = move, rm = delete, cat = type, clr = clear, rs = redstone, sh = shell.

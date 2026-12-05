@@ -1,0 +1,2 @@
+equip <slot> <left|right> equips the item in a slot on one side of the turtle:
+a pickaxe, axe, shovel, hoe or sword to dig and attack, a wireless modem, or a crafting table.

@@ -1,0 +1,2 @@
+gps locate finds this computer's position, from 4 or more GPS hosts in modem range.
+gps host <x> <y> <z> makes this computer a GPS host at that position (run it on 4 computers with wireless modems, spread out, at known coordinates). A turtle can then call gps.locate().

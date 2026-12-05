@@ -1,0 +1,2 @@
+set lists every setting. set <name> shows one; set <name> <value> changes it.
+Settings are saved in /.settings.

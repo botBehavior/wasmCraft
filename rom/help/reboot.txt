@@ -1,0 +1,1 @@
+reboot restarts the computer. Holding Ctrl+R for a second does the same, even in a stuck program.

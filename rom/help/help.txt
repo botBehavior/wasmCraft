@@ -1,0 +1,2 @@
+help shows the introduction. help <program> explains a program; help index lists every page.
+Pages: intro, edit, lua, turtle, wasm, and one per program.

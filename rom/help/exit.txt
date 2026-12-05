@@ -1,0 +1,1 @@
+exit leaves the shell (a computer's shell ends; the computer turns off).
