@@ -1,6 +1,6 @@
 id = "wasmcraft"
 name = "wasmCraft"
-version = "0.1.1"
+version = "0.2.0"
 description = "Programmable computers and turtles. Every computer is a sandboxed WebAssembly machine with Lua built in."
 authors = ["botbehavior"]
 # A native mod: Rust in src/, compiled by the launcher against the game build [native] pins, beside data/ and assets/.

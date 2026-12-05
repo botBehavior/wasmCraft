@@ -1,20 +1,27 @@
 //! The server half: every loaded computer's machine, driven by its block entity's tick, and the players
 //! looking at terminals.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use mod_api::{Direction, LevelRef, NeighbourUpdate, ServerHost, VarInt};
 use crate::machine::network::{Hub, ModemKey, Network, Reach, WIRELESS_RANGE};
 use crate::monitor::{self, Group, Screens};
 use crate::machine::turtle::{Facing, Stack, Turtle};
-use crate::machine::{rom, Devices, Host, Machine, MachineConfig, Value, World, SIDES};
+use crate::machine::machine::Hibernate;
+use crate::machine::{rom, Devices, Host, Machine, MachineConfig, Snapshot, Value, World, SIDES};
 
 use crate::protocol::{self, Frame};
 
-/// A computer whose block entity hasn't ticked for this long (unloaded or broken) is shut down.
+/// A computer whose block entity hasn't ticked for this long (unloaded or broken) is shut down, or
+/// hibernated (saved whole, to carry on when its chunk loads again) if it was unloaded.
 const FORGET_AFTER_TICKS: u64 = 20;
+/// How often a running computer is also saved, so a server crash loses at most this much (5 minutes).
+const CHECKPOINT_TICKS: u64 = 5 * 60 * 20;
+/// How long the server waits for one computer to reach a wait for an event so it can be saved.
+const HIBERNATE_WAIT: Duration = Duration::from_millis(500);
 
 pub struct Entry {
     pub machine: Machine,
@@ -27,6 +34,8 @@ pub struct Entry {
     last_inputs: [u8; 6],
     /// The disk in each drive beside it last tick, by side: `disk` and `disk_eject` events when they change.
     last_disks: HashMap<&'static str, u32>,
+    /// Which boot of the machine the snapshot file on disk was taken in, if there is one.
+    checkpoint: Option<u32>,
 }
 
 pub struct Server {
@@ -50,6 +59,8 @@ pub struct Server {
     tick: u64,
     /// `WASMCRAFT_TRACE=1`: when the last input arrived, to log how long until its frame went out.
     trace: Option<std::time::Instant>,
+    /// Computers whose block was broken (not unloaded) since they last ticked: shut down, not saved.
+    broken: HashSet<u32>,
 }
 
 fn tracing() -> bool {
@@ -80,6 +91,51 @@ impl Server {
             viewers: HashMap::new(),
             tick: 0,
             trace: None,
+            broken: HashSet::new(),
+        }
+    }
+
+    /// Save a running computer whole, to carry on when it's loaded again ([`Hibernate`]). Whether it was.
+    fn hibernate_computer(&mut self, id: u32, mode: Hibernate, wait: Duration) -> bool {
+        let stamp = self.host.stamp();
+        let Some(entry) = self.computers.get_mut(&id) else { return false };
+        let Some(snapshot) = entry.machine.hibernate(mode, wait) else { return false };
+        let boots = entry.machine.boots();
+        let saved = self.save_snapshot(id, snapshot, stamp);
+        if let Some(entry) = self.computers.get_mut(&id) {
+            entry.checkpoint = saved.then_some(boots);
+        }
+        saved
+    }
+
+    fn save_snapshot(&self, id: u32, mut snapshot: Snapshot, stamp: u64) -> bool {
+        snapshot.stamp = stamp;
+        snapshot.channels = self.devices.hub.with_network(|n| n.open_channels(id));
+        let path = snapshot_path(&self.root, id);
+        let written = path.parent().is_some_and(|dir| std::fs::create_dir_all(dir).is_ok())
+            && write_world_bytes(&path, &snapshot.encode()).is_ok();
+        if !written {
+            eprintln!("wasmcraft: couldn't save computer {id} to {}", path.display());
+        }
+        written
+    }
+
+    /// Every running computer saved whole and stopped: the server is stopping. Asked all at once, so
+    /// they reach their waits together.
+    fn hibernate_all(&mut self) {
+        let asked: Vec<u32> = self
+            .computers
+            .iter_mut()
+            .filter_map(|(id, e)| e.machine.request_hibernate(Hibernate::Freeze).then_some(*id))
+            .collect();
+        let stamp = self.host.stamp();
+        let deadline = std::time::Instant::now() + Duration::from_secs(2);
+        for id in asked {
+            let left = deadline.saturating_duration_since(std::time::Instant::now());
+            let Some(entry) = self.computers.get_mut(&id) else { continue };
+            if let Some(snapshot) = entry.machine.finish_hibernate(left) {
+                self.save_snapshot(id, snapshot, stamp);
+            }
         }
     }
 
@@ -124,6 +180,37 @@ fn write_world_file(path: &std::path::Path, data: &str) -> std::io::Result<()> {
     file.write_all(data.as_bytes())?;
     file.sync_all()?;
     std::fs::rename(pending, path)
+}
+
+/// [`write_world_file`] for bytes.
+fn write_world_bytes(path: &std::path::Path, data: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+
+    let pending = path.with_extension("pending");
+    let mut file = std::fs::File::create(&pending)?;
+    file.write_all(data)?;
+    file.sync_all()?;
+    std::fs::rename(pending, path)
+}
+
+/// Where a hibernating computer is saved: beside the computers' folders, not in one (its files are
+/// its own, and a snapshot is the machine's).
+fn snapshot_path(root: &std::path::Path, id: u32) -> PathBuf {
+    root.join("hibernate").join(format!("{id}.bin"))
+}
+
+/// The snapshot to resume computer `id` from, if one was saved by this boot image. Taken: the file
+/// goes, so a computer never resumes the same snapshot twice.
+fn take_snapshot(root: &std::path::Path, id: u32, stamp: u64) -> Option<Snapshot> {
+    let path = snapshot_path(root, id);
+    let bytes = std::fs::read(&path).ok()?;
+    let _ = std::fs::remove_file(&path);
+    let snapshot = Snapshot::decode(&bytes)?;
+    if snapshot.stamp != stamp {
+        eprintln!("wasmcraft: computer {id} was saved by another version of wasmCraft; booting it");
+        return None;
+    }
+    Some(snapshot)
 }
 
 fn read_next_id(root: &std::path::Path, counter: &str) -> Option<u32> {
@@ -876,6 +963,13 @@ pub fn tick_machine(host: &mut dyn ServerHost, pos: [i32; 3], saved: &Saved, tur
             machine.set_turtle(body.clone());
             machine.set_redstone_inputs(side_inputs);
             devices.hub.connect(id, machine.events());
+            // A computer that was running when its chunk unloaded (or the server stopped) carries on.
+            // One placed again from its item was broken, which shuts a computer down, as in CC.
+            let snapshot = take_snapshot(&root, id, host_ref.stamp());
+            if let Some(snapshot) = snapshot.filter(|_| saved.on && saved.id.is_some() && !adopted) {
+                devices.hub.with_network(|n| n.park(id, &snapshot.channels));
+                machine.set_resume(snapshot);
+            }
             if saved.on {
                 machine.turn_on();
             }
@@ -887,6 +981,7 @@ pub fn tick_machine(host: &mut dyn ServerHost, pos: [i32; 3], saved: &Saved, tur
                 last_saved_on: Some(saved.on),
                 last_inputs: side_inputs,
                 last_disks: HashMap::new(),
+                checkpoint: None,
             }
         });
         entry.pos = pos;
@@ -1152,7 +1247,30 @@ pub fn server_tick(host: &mut dyn ServerHost) {
             .map(|(id, _)| *id)
             .collect();
         for id in gone {
+            // Unloaded, not broken: save it to carry on when its chunk loads again.
+            if !s.broken.remove(&id) {
+                s.hibernate_computer(id, Hibernate::Freeze, HIBERNATE_WAIT);
+            }
             s.forget_computer(id);
+        }
+        s.broken.retain(|id| s.computers.contains_key(id));
+        // Every few minutes each running computer is saved as a backstop against a crash (spread out
+        // over the interval by ID); a saved snapshot from before a reboot or shutdown goes.
+        let due: Vec<u32> = s
+            .computers
+            .iter()
+            .filter(|(id, e)| e.machine.is_on() && (now + u64::from(**id) * 7919) % CHECKPOINT_TICKS == 0)
+            .map(|(id, _)| *id)
+            .collect();
+        for id in due {
+            s.hibernate_computer(id, Hibernate::Checkpoint, Duration::from_millis(50));
+        }
+        let root = s.root.clone();
+        for (id, e) in s.computers.iter_mut() {
+            if e.checkpoint.is_some_and(|boots| !e.machine.is_on() || boots != e.machine.boots()) {
+                let _ = std::fs::remove_file(snapshot_path(&root, *id));
+                e.checkpoint = None;
+            }
         }
         let mut frames = Vec::new();
         for (player, (id, sent)) in s.viewers.iter_mut() {
@@ -1251,6 +1369,17 @@ fn monitor_frame(dim: &str, screen: &monitor::Screen) -> protocol::MonitorFrame 
 /// What a broken computer or turtle at `pos` takes with it as an item: its ID and label. As in CC, a
 /// computer keeps its ID (and so its files) only when it's labelled; a turtle always does, so its fuel
 /// and tools come back with it.
+/// The computer at `pos` was broken (it drops as an item): it shuts down when it goes, and isn't saved
+/// to carry on, as an unloaded one is.
+pub fn broken(dimension: &str, pos: [i32; 3]) {
+    if let Ok(mut guard) = SERVER.try_lock()
+        && let Some(s) = guard.as_mut()
+        && let Some(id) = s.id_at(dimension, pos)
+    {
+        s.broken.insert(id);
+    }
+}
+
 pub fn drop_data(dimension: &str, pos: [i32; 3]) -> Option<(u32, Option<String>)> {
     let guard = SERVER.try_lock().ok()?;
     let s = guard.as_ref()?;
@@ -1289,8 +1418,11 @@ pub fn player_joined(uuid: u128) {
     }
 }
 
-/// The world closed: turn every computer off.
+/// The world closed: save every running computer to carry on next time, and turn them all off.
 pub fn stop() {
+    if let Some(s) = SERVER.lock().unwrap().as_mut() {
+        s.hibernate_all();
+    }
     *SERVER.lock().unwrap() = None;
     *OUTPUTS.lock().unwrap() = None;
 }

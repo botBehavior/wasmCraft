@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.2.0 (alpha)
+
+- **Computers hibernate.** When a computer's chunk unloads, or the server stops, wasmCraft saves the
+  whole computer, every program mid-run, and it carries on from exactly there when it loads again. A
+  turtle left in the middle of `excavate` when everyone logs off finishes the job when someone comes
+  back. Programs get a `wake` event with how long they slept. Running computers are also saved every
+  five minutes against a crash. Breaking a computer still shuts it down; the `hibernate` setting
+  (`set hibernate off`) turns it off for one computer.
+- **Turtles know where they are**: `turtle.getPosition()` gives the turtle's coordinates and
+  `turtle.getFacing()` the way it faces.
+- **A computer's label is its block's name**, so a labelled turtle's screen shows its label instead of
+  "Turtle", as in CC.
+
+Clients and servers must both run 0.2.0. Computers running when a server moves to 0.2.0 boot afresh
+once (they weren't saved by 0.1).
+
 ## 0.1.1 (alpha)
 
 Fixes for what 0.1.0 got wrong in play.

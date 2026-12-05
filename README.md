@@ -51,7 +51,8 @@ Build it yourself with [`examples/doom`](examples/doom). The footage uses
 | | |
 | --- | --- |
 | **Computers** | A 51 × 19 colour terminal, a shell with aliases and history, a full-screen editor with Lua syntax colouring, and a Lua prompt. Each computer has 1 MB of storage. |
-| **Turtles** | 16-slot robots that move, dig, place, attack, drop, pick up, refuel and craft. They equip tools, wireless modems and crafting tables. A turtle keeps running while it moves. Break one and it keeps its ID, label, files, fuel and tools; its inventory drops. |
+| **Turtles** | 16-slot robots that move, dig, place, attack, drop, pick up, refuel and craft. They equip tools, wireless modems and crafting tables, and know their own position and facing. A turtle keeps running while it moves. Break one and it keeps its ID, label, files, fuel and tools; its inventory drops. |
+| **Hibernation** | When a computer's chunk unloads or the server stops, the whole computer is saved mid-program. When it loads again, it carries on exactly where it was: a turtle left digging when everyone logs off finishes the job when someone comes back. |
 | **Monitors** | Up to 8 × 6 blocks, joined from single blocks automatically. Text scales from 0.5 to 5, and touches report the character that was touched. |
 | **Disk drives** | Floppy disks with 125 KB of storage and a label, mounted as `disk`, `disk2`, and so on. Carry programs between computers. |
 | **Wireless modems** | 64-block range, 65,535 channels, rednet, GPS and repeaters. |

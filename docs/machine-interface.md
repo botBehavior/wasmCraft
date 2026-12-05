@@ -104,6 +104,16 @@ is stopped with *Too long without yielding*.
 `os.exec(path)` replaces the running program with another module from the filesystem. When that one
 ends, the computer boots the Lua OS again.
 
+## Hibernation
+
+The Lua OS can be saved whole and carried on later (see
+[Keeping programs running](getting-started.md#keeping-programs-running)). It runs its event loop in
+Rust, so while it waits in `pull` nothing is on the call stack and linear memory is its entire state.
+The machine saves that memory there, and to carry on, gives a fresh instance the memory back and calls
+its export `wc_resume()` in place of `wc_main`, which goes straight back to the loop's `pull`.
+
+Programs started with `wasm` or `os.exec` aren't saved yet: their computer boots afresh when it loads.
+
 ## Limits
 
 | | |

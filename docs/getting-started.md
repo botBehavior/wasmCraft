@@ -172,16 +172,25 @@ Blocks that touch a computer are its peripherals. Place them on any side; there 
 
 ## Keeping programs running
 
-A running computer stops when its chunk unloads or the server stops. When the chunk loads again, or the
-server starts, the computer boots and runs `startup.lua`.
+Computers hibernate. When a computer's chunk unloads, or the server stops, wasmCraft saves the whole
+computer: every running program, in the middle of whatever it was doing. When the chunk loads again it
+carries on from exactly there. A turtle halfway through `excavate` when everyone logs off finishes the
+job when someone comes back.
 
-So a long job, like a turtle digging a quarry, should:
+A program that wakes up gets a `wake` event with how many seconds it slept. The world may have changed
+meanwhile, so a careful program checks what it depends on, such as its fuel or the chest it unloads
+into.
 
-1. Start from `startup.lua`.
-2. Save its progress to a file as it goes.
-3. Read that file when it starts, and carry on from there.
+A computer boots afresh and runs `startup.lua` instead when:
 
-[`examples/resume.lua`](../examples/resume.lua) is a tunnel that does exactly this.
+- it was broken and placed again (breaking a computer shuts it down);
+- wasmCraft was updated since it was saved;
+- it was running a WebAssembly program (`wasm`), which can't be saved yet;
+- its `hibernate` setting is `off` (`set hibernate off`).
+
+The server also saves each running computer every five minutes, so a crash loses at most a few minutes
+of work. For jobs that must survive all of those, start them from `startup.lua` and save progress to a
+file: [`examples/resume.lua`](../examples/resume.lua) is a tunnel that does this.
 
 ## Next steps
 

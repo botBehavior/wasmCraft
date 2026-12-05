@@ -2,8 +2,8 @@
 -- Lua 5.1. The machine passes values in a small text format (see mod/src/abi.rs):
 --   _ nil, T/F booleans, n<number>; numbers, s<len>:<bytes> strings, { key value ... } tables.
 
-local wc_call, wc_pull = __wc_call, __wc_pull
-_G.__wc_call, _G.__wc_pull = nil, nil
+local wc_call = __wc_call
+_G.__wc_call = nil
 
 local floor, huge, format, concat = math.floor, math.huge, string.format, table.concat
 
@@ -173,10 +173,6 @@ local function native(device, method, ...)
   end
   local r = decode_all(reply, 2)
   return unpack(r, 1, r.n)
-end
-
-local function pull_native()
-  return decode_all(wc_pull(), 1)
 end
 
 local function expect(n, v, ...)
@@ -1364,7 +1360,7 @@ if native("os", "isTurtle") then
     "compare", "compareUp", "compareDown", "compareTo", "select", "getSelectedSlot", "getItemCount",
     "getItemSpace", "getItemDetail", "drop", "dropUp", "dropDown", "suck", "suckUp", "suckDown",
     "refuel", "getFuelLevel", "getFuelLimit", "transferTo", "attack", "attackUp", "attackDown",
-    "equipLeft", "equipRight", "getEquippedLeft", "getEquippedRight", "craft",
+    "equipLeft", "equipRight", "getEquippedLeft", "getEquippedRight", "craft", "getPosition", "getFacing",
   }) do
     turtle[m] = function(...) return native("turtle", m, ...) end
   end
@@ -1381,34 +1377,45 @@ if fs.exists(".settings") then settings.load(".settings") end
 
 -- start -------------------------------------------------------------------------------------------
 
-local function top(fn)
-  local co = coroutine.create(fn)
-  local ev = { n = 0 }
-  while true do
-    local ok, filter = coroutine.resume(co, unpack(ev, 1, ev.n))
-    if not ok then error(filter, 0) end
-    if coroutine.status(co) == "dead" then return end
-    repeat
-      ev = pull_native()
-    until filter == nil or ev[1] == filter or ev[1] == "terminate"
-  end
-end
-
-local ok, err = pcall(top, function()
-  term.clear()
-  term.setCursorPos(1, 1)
-  local shell_ok
-  parallel.waitForAny(function()
-    shell_ok = os.run({}, "rom/programs/shell.lua")
-  end, rednet.run)
-  if not shell_ok then
+-- The machine's event loop runs in Rust (lua-os), which calls __wc_step with each event. Between steps
+-- no Lua is running: every program waits inside this coroutine, which lives in Lua's heap, so the
+-- whole computer can be saved at any wait and resumed later, even after a server restart.
+local main = coroutine.create(function()
+  local ok, err = pcall(function()
+    term.clear()
+    term.setCursorPos(1, 1)
+    local shell_ok
+    parallel.waitForAny(function()
+      shell_ok = os.run({}, "rom/programs/shell.lua")
+    end, rednet.run)
+    if not shell_ok then
+      print("Press any key to continue")
+      os.pullEvent("key")
+    end
+  end)
+  if not ok then
+    printError(err)
     print("Press any key to continue")
     os.pullEvent("key")
   end
+  os.shutdown()
 end)
-if not ok then
-  printError(err)
-  print("Press any key to continue")
-  repeat local e = pull_native() until e[1] == "key"
+
+local filter
+function __wc_step(raw)
+  local ev = raw and decode_all(raw, 1) or { n = 0 }
+  if raw and not (filter == nil or ev[1] == filter or ev[1] == "terminate") then return end
+  local ok, f = coroutine.resume(main, unpack(ev, 1, ev.n))
+  if not ok then
+    pcall(printError, f)
+    native("os", "shutdown")
+  elseif coroutine.status(main) == "dead" then
+    native("os", "shutdown")
+  else
+    filter = f
+  end
 end
-os.shutdown()
+
+-- Hibernation: unless the "hibernate" setting is "off", this computer is saved when its chunk unloads
+-- or the server stops, and carries on where it was when it loads again.
+native("os", "__resumable", settings.get("hibernate", "auto") ~= "off")

@@ -7,7 +7,7 @@
 
 use std::collections::VecDeque;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::JoinHandle;
 use std::time::Duration;
@@ -16,6 +16,7 @@ use crate::abi::{self, Value};
 use wasmtime::{Caller, Engine, Linker, Module, ResourceLimiter, Store, StoreLimits, StoreLimitsBuilder, UpdateDeadline};
 
 use super::fs::{FileSystem, Mount, Mounts, Rom};
+use super::hibernate::{PendingCall, Snapshot};
 use super::terminal::Terminal;
 
 /// Game ticks per second.
@@ -87,6 +88,8 @@ pub struct Host {
     engine: Engine,
     boot: Module,
     rom: Rom,
+    /// What this boot image's snapshots are stamped with ([`super::hibernate::stamp`]).
+    stamp: u64,
 }
 
 impl Host {
@@ -96,7 +99,8 @@ impl Host {
         config.epoch_interruption(true);
         let engine = Engine::new(&config)?;
         let boot = Module::new(&engine, boot_wasm)?;
-        Ok(Host { engine, boot, rom })
+        let stamp = super::hibernate::stamp(boot_wasm);
+        Ok(Host { engine, boot, rom, stamp })
     }
 
     /// Advance every machine's interruption clock. Call once per game tick, before the machines' ticks.
@@ -106,6 +110,11 @@ impl Host {
 
     pub fn engine(&self) -> &Engine {
         &self.engine
+    }
+
+    /// Snapshots this boot image can resume carry this stamp.
+    pub fn stamp(&self) -> u64 {
+        self.stamp
     }
 }
 
@@ -123,6 +132,17 @@ enum Power {
     Reboot,
     /// Run the program in `Shared::exec` in place of the OS, once.
     Exec,
+    /// The computer was saved whole ([`Hibernate::Freeze`]); stop without shutting down.
+    Hibernate,
+}
+
+/// A request to save a running computer, answered at its next wait for an event.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Hibernate {
+    /// Save it and stop: its chunk is unloading, or the server is stopping.
+    Freeze,
+    /// Save it and carry on: a backstop against the server crashing.
+    Checkpoint,
 }
 
 /// What a machine is, fixed when it's made.
@@ -193,6 +213,15 @@ struct Shared {
     redstone: Mutex<Redstone>,
     /// A turtle's body, for the questions about it that need no world.
     body: Mutex<Option<Arc<Mutex<super::turtle::Turtle>>>>,
+    /// The OS said it can be saved at its waits (its `hibernate` setting isn't "off").
+    resumable: AtomicBool,
+    hibernate: Mutex<Option<Hibernate>>,
+    /// The snapshot a hibernate request made, for the game to take.
+    snapshot: Mutex<Option<Snapshot>>,
+    /// A snapshot to resume at the next start, in place of booting.
+    resume: Mutex<Option<Snapshot>>,
+    /// Fresh boots since the machine was made (a resume isn't one).
+    boots: AtomicU32,
 }
 
 impl Shared {
@@ -253,6 +282,11 @@ impl Machine {
             devices: Mutex::new(None),
             redstone: Mutex::new(Redstone::default()),
             body: Mutex::new(None),
+            resumable: AtomicBool::new(false),
+            hibernate: Mutex::new(None),
+            snapshot: Mutex::new(None),
+            resume: Mutex::new(None),
+            boots: AtomicU32::new(0),
         });
         Machine {
             host: host.clone(),
@@ -307,6 +341,11 @@ impl Machine {
         self.join();
         self.shared.stop.store(false, Ordering::SeqCst);
         *self.shared.power.lock().unwrap() = None;
+        // A computer carrying on from a snapshot is back as it was before its first tick: its screen,
+        // clock, timers and world calls (its memory goes back on its own thread, in `run`).
+        if let Some(snapshot) = &*self.shared.resume.lock().unwrap() {
+            restore(&self.shared, snapshot);
+        }
         *self.shared.status.lock().unwrap() = Status::Running;
         let host = self.host.clone();
         let config = self.config.clone();
@@ -373,6 +412,54 @@ impl Machine {
     /// Queue events on this computer from any thread.
     pub fn events(&self) -> Events {
         Events(Arc::downgrade(&self.shared))
+    }
+
+    /// Resume this snapshot at the next start, in place of booting (the game checked its stamp).
+    pub fn set_resume(&self, snapshot: Snapshot) {
+        *self.shared.resume.lock().unwrap() = Some(snapshot);
+    }
+
+    /// How many times this machine has booted afresh: a snapshot from an earlier boot is stale.
+    pub fn boots(&self) -> u32 {
+        self.shared.boots.load(Ordering::SeqCst)
+    }
+
+    /// Save the computer whole at its next wait for an event, and stop it ([`Hibernate::Freeze`]) or
+    /// let it carry on. None if it can't be saved (off, running a program in place of the OS, or its
+    /// `hibernate` setting is "off") or doesn't reach a wait within `timeout`.
+    pub fn hibernate(&mut self, mode: Hibernate, timeout: Duration) -> Option<Snapshot> {
+        if !self.request_hibernate(mode) {
+            return None;
+        }
+        self.finish_hibernate(timeout)
+    }
+
+    /// The first half of [`Machine::hibernate`], to ask many computers at once. Whether it was asked.
+    pub fn request_hibernate(&mut self, mode: Hibernate) -> bool {
+        if self.status() != Status::Running || !self.shared.resumable.load(Ordering::SeqCst) {
+            return false;
+        }
+        *self.shared.snapshot.lock().unwrap() = None;
+        *self.shared.hibernate.lock().unwrap() = Some(mode);
+        self.shared.wake.notify_all();
+        true
+    }
+
+    /// The second half of [`Machine::hibernate`].
+    pub fn finish_hibernate(&mut self, timeout: Duration) -> Option<Snapshot> {
+        let start = std::time::Instant::now();
+        loop {
+            if let Some(s) = self.shared.snapshot.lock().unwrap().take() {
+                return Some(s);
+            }
+            if start.elapsed() >= timeout || self.thread.as_ref().is_none_or(|t| t.is_finished()) {
+                // Too busy to reach a wait (or gone): no snapshot, and the request lapses.
+                *self.shared.hibernate.lock().unwrap() = None;
+                return self.shared.snapshot.lock().unwrap().take();
+            }
+            self.host.tick();
+            std::thread::sleep(Duration::from_millis(1));
+        }
     }
 
     /// Wait for the guest thread to end, after a shutdown.
@@ -501,28 +588,110 @@ fn wait_for_key(shared: &Shared) -> Option<Power> {
     }
 }
 
+/// A computer starting afresh: a blank screen, no events or timers, no redstone, its clock at zero.
+fn clear_for_boot(shared: &Shared) {
+    shared.term.lock().unwrap().reset();
+    shared.events.lock().unwrap().clear();
+    shared.timers.lock().unwrap().clear();
+    shared.alarms.lock().unwrap().clear();
+    // A computer starting up gives no redstone until it says so, as in CC.
+    shared.redstone.lock().unwrap().outputs = [0; 6];
+    shared.clock.store(0, Ordering::SeqCst);
+}
+
+fn now_millis() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as u64)
+}
+
+/// The computer as it is now, waiting for an event, with `events` its queue and `memory` the guest's.
+fn capture(shared: &Shared, events: &VecDeque<Vec<Value>>, memory: Vec<u8>) -> Snapshot {
+    let clock = shared.clock.load(Ordering::SeqCst);
+    let left = |at: u64| at.saturating_sub(clock);
+    Snapshot {
+        stamp: 0,
+        saved_at: now_millis(),
+        memory,
+        clock,
+        events: events.iter().cloned().collect(),
+        timers: shared.timers.lock().unwrap().iter().map(|&(id, at)| (id, left(at))).collect(),
+        alarms: shared.alarms.lock().unwrap().clone(),
+        delayed: shared.delayed.lock().unwrap().iter().map(|(at, e)| (left(*at), e.clone())).collect(),
+        next_timer: *shared.next_timer.lock().unwrap(),
+        next_task: *shared.next_task.lock().unwrap(),
+        calls: shared
+            .tasks
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|t| PendingCall { id: t.id, device: t.device.clone(), method: t.method.clone(), args: t.args.clone() })
+            .collect(),
+        redstone: shared.redstone.lock().unwrap().outputs,
+        screen: shared.term.lock().unwrap().save(),
+        channels: Vec::new(),
+    }
+}
+
+/// Put a computer back as `snapshot` saw it, then tell it how long it slept with a `wake` event.
+fn restore(shared: &Shared, snapshot: &Snapshot) {
+    let clock = snapshot.clock;
+    shared.clock.store(clock, Ordering::SeqCst);
+    if !shared.term.lock().unwrap().load(&snapshot.screen) {
+        shared.term.lock().unwrap().reset();
+    }
+    *shared.timers.lock().unwrap() = snapshot.timers.iter().map(|&(id, left)| (id, clock + left)).collect();
+    *shared.alarms.lock().unwrap() = snapshot.alarms.clone();
+    *shared.world_time.lock().unwrap() = None;
+    *shared.delayed.lock().unwrap() = snapshot.delayed.iter().map(|(left, e)| (clock + left, e.clone())).collect();
+    *shared.next_timer.lock().unwrap() = snapshot.next_timer;
+    *shared.next_task.lock().unwrap() = snapshot.next_task;
+    *shared.tasks.lock().unwrap() = snapshot
+        .calls
+        .iter()
+        .map(|c| Task { id: c.id, device: c.device.clone(), method: c.method.clone(), args: c.args.clone() })
+        .collect();
+    shared.redstone.lock().unwrap().outputs = snapshot.redstone;
+    let slept = now_millis().saturating_sub(snapshot.saved_at) as f64 / 1000.0;
+    let mut events: VecDeque<Vec<Value>> = snapshot.events.iter().cloned().collect();
+    events.push_back(vec![Value::str("wake"), Value::from(slept)]);
+    *shared.events.lock().unwrap() = events;
+}
+
 /// The guest thread: boot, run until the guest ends, then reboot, run a program or stop as asked.
 fn run(host: Host, config: MachineConfig, shared: Arc<Shared>) {
     // A program `os.exec` asked for, to run instead of the OS once.
     let mut program: Option<Module> = None;
     loop {
         let is_program = program.is_some();
-        if is_program {
+        let resume = if is_program { None } else { shared.resume.lock().unwrap().take() };
+        // A resumed OS could be saved when it was saved, so it still can; a boot asks the OS afresh.
+        shared.resumable.store(resume.is_some(), Ordering::SeqCst);
+        if resume.is_some() {
+            // `Machine::turn_on` restored the rest of it.
+        } else if is_program {
             shared.events.lock().unwrap().clear();
         } else {
-            shared.term.lock().unwrap().reset();
-            shared.events.lock().unwrap().clear();
-            shared.timers.lock().unwrap().clear();
-            shared.alarms.lock().unwrap().clear();
-            // A computer starting up gives no redstone until it says so, as in CC.
-            shared.redstone.lock().unwrap().outputs = [0; 6];
-            shared.clock.store(0, Ordering::SeqCst);
+            shared.boots.fetch_add(1, Ordering::SeqCst);
+            clear_for_boot(&shared);
         }
         shared.last_yield.store(shared.clock.load(Ordering::SeqCst), Ordering::SeqCst);
         *shared.status.lock().unwrap() = Status::Running;
         let module = program.take().unwrap_or_else(|| host.boot.clone());
 
-        let outcome = boot(&host, &config, &shared, &module);
+        let outcome = match resume {
+            Some(snapshot) => match boot(&host, &config, &shared, &module, Some(snapshot)) {
+                Err(e) if e.starts_with(RESUME_FAILED) => {
+                    // Couldn't carry on: boot afresh instead, as if it had been shut down.
+                    eprintln!("wasmcraft: computer {} {e}; booting it", config.id);
+                    clear_for_boot(&shared);
+                    shared.boots.fetch_add(1, Ordering::SeqCst);
+                    boot(&host, &config, &shared, &module, None)
+                }
+                outcome => outcome,
+            },
+            None => boot(&host, &config, &shared, &module, None),
+        };
         shared.term.lock().unwrap().clear_graphics();
 
         let power = shared.take_power();
@@ -568,6 +737,10 @@ fn run(host: Host, config: MachineConfig, shared: Arc<Shared>) {
             }
         };
         match power {
+            Some(Power::Hibernate) => {
+                *shared.status.lock().unwrap() = Status::Off;
+                return;
+            }
             None | Some(Power::Reboot) | Some(Power::Exec) => continue,
             Some(Power::Shutdown) => {
                 *shared.status.lock().unwrap() = Status::Off;
@@ -580,6 +753,8 @@ fn run(host: Host, config: MachineConfig, shared: Arc<Shared>) {
 
 struct Guest {
     shared: Arc<Shared>,
+    /// Running the boot image (the OS), which can hibernate; not a program run in its place.
+    os: bool,
     fs: FileSystem,
     /// The last reply or event, for the guest to `take`.
     out: Vec<u8>,
@@ -620,7 +795,16 @@ fn trap(msg: impl Into<String>) -> wasmtime::Error {
     wasmtime::Error::msg(msg.into())
 }
 
-fn boot(host: &Host, config: &MachineConfig, shared: &Arc<Shared>, module: &Module) -> Result<(), String> {
+/// How a [`boot`] that couldn't resume its snapshot fails, so [`run`] boots afresh instead.
+const RESUME_FAILED: &str = "couldn't resume:";
+
+fn boot(
+    host: &Host,
+    config: &MachineConfig,
+    shared: &Arc<Shared>,
+    module: &Module,
+    resume: Option<Snapshot>,
+) -> Result<(), String> {
     let fs = FileSystem::new(&config.root, config.disk_capacity, host.rom)
         .map_err(|e| e.to_string())?
         .with_mounts(Arc::clone(&shared.mounts));
@@ -637,6 +821,7 @@ fn boot(host: &Host, config: &MachineConfig, shared: &Arc<Shared>, module: &Modu
         &host.engine,
         Guest {
             shared: Arc::clone(shared),
+            os: Module::same(module, &host.boot),
             fs,
             out: Vec::new(),
             limits,
@@ -699,6 +884,21 @@ fn boot(host: &Host, config: &MachineConfig, shared: &Arc<Shared>, module: &Modu
                     if shared.stop.load(Ordering::SeqCst) {
                         return Err(trap(STOPPED));
                     }
+                    // Here, between events, the guest's memory is its whole state: save it if asked.
+                    let asked = if caller.data().os && shared.resumable.load(Ordering::SeqCst) {
+                        shared.hibernate.lock().unwrap().take()
+                    } else {
+                        None
+                    };
+                    if let Some(mode) = asked {
+                        let memory = memory(&mut caller)?.data(&caller).to_vec();
+                        *shared.snapshot.lock().unwrap() = Some(capture(&shared, &q, memory));
+                        if mode == Hibernate::Freeze {
+                            drop(q);
+                            shared.request_power(Power::Hibernate);
+                            return Err(trap(STOPPED));
+                        }
+                    }
                     if let Some(e) = q.pop_front() {
                         break e;
                     }
@@ -724,9 +924,30 @@ fn boot(host: &Host, config: &MachineConfig, shared: &Arc<Shared>, module: &Modu
     let instance = linker
         .instantiate(&mut store, module)
         .map_err(|e| format!("Boot failed: {e}"))?;
-    let main = instance
-        .get_typed_func::<(), ()>(&mut store, abi::ENTRY)
-        .map_err(|e| format!("Boot failed: {e}"))?;
+    let main = match resume {
+        Some(snapshot) => {
+            let failed = |why: String| format!("{RESUME_FAILED} {why}");
+            let entry = instance
+                .get_typed_func::<(), ()>(&mut store, abi::RESUME_ENTRY)
+                .map_err(|e| failed(e.to_string()))?;
+            let mem = instance
+                .get_memory(&mut store, "memory")
+                .ok_or_else(|| failed("no memory".into()))?;
+            let have = mem.data_size(&store);
+            if snapshot.memory.len() < have {
+                return Err(failed("memory smaller than the boot image's".into()));
+            }
+            let pages = ((snapshot.memory.len() - have) / 65536) as u64;
+            if pages > 0 {
+                mem.grow(&mut store, pages).map_err(|e| failed(e.to_string()))?;
+            }
+            mem.write(&mut store, 0, &snapshot.memory).map_err(|e| failed(e.to_string()))?;
+            entry
+        }
+        None => instance
+            .get_typed_func::<(), ()>(&mut store, abi::ENTRY)
+            .map_err(|e| format!("Boot failed: {e}"))?,
+    };
     match main.call(&mut store, ()) {
         Ok(()) => Ok(()),
         Err(e) => {
@@ -783,6 +1004,11 @@ fn dispatch(
             *shared.exec.lock().unwrap() = Some(bytes);
             shared.request_power(Power::Exec);
             Err(trap(STOPPED))
+        }
+        "os" if method == "__resumable" => {
+            let on = guest.os && args.first().is_some_and(|v| matches!(v, Value::Bool(true)));
+            shared.resumable.store(on, Ordering::SeqCst);
+            Ok(Reply::Done(Ok(vec![])))
         }
         "os" => os_call(&shared, method, &args).map(Reply::Done),
         "redstone" => Ok(Reply::Done(redstone_call(&shared, method, &args))),

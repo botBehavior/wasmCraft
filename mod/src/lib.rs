@@ -13,7 +13,7 @@ mod protocol;
 mod server;
 mod turtle_world;
 
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 
 use mod_api::{
     BlockEntityPart, BlockEntityTickEvent, BlockSignalEvent, IsSignalSourceEvent, LevelHost, BlockEntityTickReply, BlockEntityTicksEvent, BlockPart,
@@ -262,6 +262,8 @@ impl BlockPart for TurtleBlock {
 const NBT_ID: &str = "ComputerId";
 const NBT_ON: &str = "On";
 const NBT_LABEL: &str = "Label";
+/// The block's custom name, as the game saves it (`Nameable`).
+const NBT_NAME: &str = "CustomName";
 
 #[mod_api::horizon_part]
 impl BlockEntityPart for ComputerEntity {
@@ -320,7 +322,18 @@ impl BlockEntityPart for ComputerEntity {
             *event.reply = BlockEntityTickReply::Unchanged;
             return;
         };
-        if !now.moved && now.id == saved.id && now.on == saved.on && now.label == saved.label && now.slots == saved.slots {
+        // The label is the block's name too (a turtle's menu title). Set or cleared, or a labelled block
+        // named otherwise (labelled before 0.1.2, or just moved): name it, live after this tick
+        // (`sync_names`) and in its saved data, which is where the name comes back from on load.
+        let saved_name = match event.entity.nbt.get(&NBT_NAME.into()) {
+            Some(Tag::String(s)) => Some(s.to_string_lossy()),
+            _ => None,
+        };
+        let rename = !now.moved && (now.label != saved.label || (now.label.is_some() && saved_name != now.label));
+        if rename {
+            NAMES.lock().unwrap().push((host.dimension().to_string(), event.pos, now.label.clone()));
+        }
+        if !rename && !now.moved && now.id == saved.id && now.on == saved.on && now.label == saved.label && now.slots == saved.slots {
             *event.reply = BlockEntityTickReply::Unchanged;
             return;
         }
@@ -335,10 +348,32 @@ impl BlockEntityPart for ComputerEntity {
             nbt.insert(NBT_ID.into(), Tag::Int(id as i32));
         }
         nbt.insert(NBT_ON.into(), Tag::Byte(i8::from(now.on)));
+        if rename {
+            match &now.label {
+                Some(l) => nbt.insert(NBT_NAME.into(), Tag::String(l.as_str().into())),
+                None => nbt.remove(&NBT_NAME.into()),
+            };
+        }
         match now.label {
             Some(l) => nbt.insert(NBT_LABEL.into(), Tag::String(l.as_str().into())),
             None => nbt.remove(&NBT_LABEL.into()),
         };
+    }
+}
+
+/// Labels to show as block names, queued by machines' ticks: a block entity can't be named during its
+/// own tick (the host has it out), so `server_tick` names them after: (dimension, position, label).
+static NAMES: Mutex<Vec<(String, [i32; 3], Option<String>)>> = Mutex::new(Vec::new());
+
+/// Name each queued machine's block after its label (or clear the name), as in CC.
+fn sync_names(host: &mut dyn ServerHost) {
+    let queued = std::mem::take(&mut *NAMES.lock().unwrap());
+    for (dimension, pos, label) in queued {
+        let Some(level) = host.level(&dimension) else { continue };
+        let Some(entity) = host.block_entity(level, pos) else { continue };
+        if entity.name(&*host) != label {
+            let _ = entity.set_name(host, label.as_deref());
+        }
     }
 }
 
@@ -486,6 +521,7 @@ impl Hooks for WasmCraft {
             };
             (*id >= 0).then_some((*id as u32, label))
         });
+        server::broken(event.dimension.key().id(), pos);
         let Some((id, label)) = saved.or_else(|| server::drop_data(event.dimension.key().id(), pos)) else {
             return Flow::Continue;
         };
@@ -557,6 +593,7 @@ impl Hooks for WasmCraft {
 
     fn server_tick(&self, host: &mut dyn ServerHost, _: &mut ServerTickEvent<'_>) {
         server::server_tick(host);
+        sync_names(host);
     }
 
     fn server_stopping(&self, _: &mut dyn ServerHost, _: &mut ServerStoppingEvent) {

@@ -1,0 +1,6 @@
+Computers hibernate: when a computer's chunk unloads, or the server stops, the whole computer is saved, every program in the middle of what it was doing. When the chunk loads again, it carries on exactly where it was.
+A program that wakes up gets a "wake" event with how many seconds it slept.
+A computer boots afresh and runs startup.lua instead when it was broken and placed again, when wasmCraft was updated since it was saved, when it was running a WebAssembly program, or when its hibernate setting is off.
+
+set hibernate off   Boot afresh when the chunk loads.
+set hibernate auto  Carry on where it was (the default).

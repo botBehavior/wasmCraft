@@ -230,3 +230,55 @@ print("items " .. items .. " fuel " .. turtle.getFuelLevel() .. "/" .. turtle.ge
     assert!(joined.contains("items 5 fuel 0/20000 tool minecraft:diamond_pickaxe slot 1"), "{}", rig.screen());
     assert_eq!(turtle.lock().unwrap().selected, 0);
 }
+
+/// A turtle saved and carried on mid-job, as when its chunk unloads: freeze it every so often while
+/// `tunnel` runs, and the job still finishes exactly as it would have.
+#[test]
+fn a_hibernated_turtle_finishes_its_tunnel() {
+    use crate::machine::machine::Hibernate;
+    let mut g = Grid::default();
+    solid(&mut g, [-1, 0, 1], [1, 1, 6], "minecraft:stone");
+    let (mut rig, turtle, grid) = rig(g, 10);
+    rig.file("startup.lua", "shell.run('tunnel 6') print('done')");
+    rig.boot();
+    rig.wait_for("Tunnelling", 30);
+    let mut freezes = 0;
+    while !rig.screen().contains("done") {
+        assert!(freezes < 100, "never finished ({:?}):\n{}", rig.machine.status(), rig.screen());
+        rig.ticks(13);
+        if let Some(snapshot) = rig.machine.hibernate(Hibernate::Freeze, std::time::Duration::from_secs(5)) {
+            rig.machine.join();
+            let mut config = crate::machine::MachineConfig::new(1, rig.dir.path());
+            config.turtle = true;
+            let machine = crate::machine::Machine::new(&rig.host, config);
+            machine.set_turtle(Some(Arc::clone(&turtle)));
+            machine.set_resume(crate::machine::Snapshot::decode(&snapshot.encode()).unwrap());
+            rig.machine = machine;
+            rig.machine.turn_on();
+            freezes += 1;
+        }
+    }
+    let s = rig.screen();
+    assert!(freezes >= 3, "froze only {freezes} times");
+    assert!(s.contains("Tunnel complete. Mined 36 items."), "{s}");
+    assert!(grid.lock().unwrap().blocks.is_empty(), "{s}");
+    assert_eq!(turtle.lock().unwrap().pos, [0, 0, 6]);
+}
+
+#[test]
+fn a_turtle_knows_where_it_is_and_which_way_it_faces() {
+    let (mut rig, turtle, _) = rig(Grid::default(), 3);
+    turtle.lock().unwrap().pos = [10, 64, -3];
+    rig.file(
+        "startup.lua",
+        "turtle.refuel(1) print('at', turtle.getPosition()) print('facing', turtle.getFacing()) \
+         turtle.turnLeft() turtle.forward() print('at', turtle.getPosition()) print('facing', turtle.getFacing()) print('done')",
+    );
+    rig.boot();
+    let s = rig.wait_for("done", 30);
+    assert!(s.contains("at\t10\t64\t-3") || s.contains("at 10 64 -3"), "{s}");
+    assert!(s.contains("facing\tsouth") || s.contains("facing south"), "{s}");
+    // Left of south is east.
+    assert!(s.contains("at\t11\t64\t-3") || s.contains("at 11 64 -3"), "{s}");
+    assert!(s.contains("facing\teast") || s.contains("facing east"), "{s}");
+}

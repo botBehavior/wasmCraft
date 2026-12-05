@@ -12,7 +12,7 @@ pub type Pos = [i32; 3];
 /// The turtle methods [`Turtle::query`] answers.
 pub const QUERIES: &[&str] = &[
     "select", "getSelectedSlot", "getItemCount", "getItemSpace", "getItemDetail", "getFuelLevel", "getFuelLimit",
-    "getEquippedLeft", "getEquippedRight",
+    "getEquippedLeft", "getEquippedRight", "getPosition", "getFacing",
 ];
 
 pub fn is_query(method: &str) -> bool {
@@ -548,6 +548,9 @@ impl Turtle {
             }
             "getFuelLevel" => Ok(vec![Value::from(self.fuel)]),
             "getFuelLimit" => Ok(vec![Value::from(self.fuel_limit)]),
+            // wasmCraft: the server knows where a turtle is, so programs needn't track it or use GPS.
+            "getPosition" => Ok(self.pos.iter().map(|&c| Value::from(c)).collect()),
+            "getFacing" => Ok(vec![Value::str(self.facing.name())]),
             _ => Err(format!("No such method {method}")),
         }
     }

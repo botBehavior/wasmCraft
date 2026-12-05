@@ -117,6 +117,10 @@ Named settings saved to `/.settings`, which the computer loads when it boots: `d
 `set`, `get`, `getDetails`, `unset`, `clear`, `getNames`, `load` and `save`. The `set` program lists and
 changes them.
 
+wasmCraft reads one of its own: `hibernate`, `auto` (the default) or `off`. With `off`, the computer
+boots afresh when its chunk loads, instead of carrying on where it was. It takes effect at the next
+boot.
+
 ## parallel
 
 `parallel.waitForAny(...)` and `parallel.waitForAll(...)` run functions side by side as coroutines.
@@ -197,6 +201,7 @@ Programs run by the shell can use `shell.run`, `shell.execute`, `shell.resolve`,
 | `disk` | side | A disk goes into a drive. |
 | `disk_eject` | side | A disk comes out of a drive. |
 | `task_complete` | ID, success, results... | A world call made by a WebAssembly program finishes. Lua programs never see these. |
+| `wake` | seconds | The computer carried on after hibernating, having slept this long. |
 
 A computer queues up to 256 events. Past that, new events are dropped until the program catches up.
 
@@ -220,5 +225,9 @@ A computer queues up to 256 events. Past that, new events are dropped until the 
 - **`os.date` is always UTC**, and `os.time("local")` is the same as `"utc"`.
 - **Turtles answer queries at once.** `getItemCount`, `getFuelLevel`, `getItemDetail`, `select` and
   similar calls return without waiting for a game tick. Only actions that change the world take time.
+- **Computers hibernate.** A computer whose chunk unloads, or whose server stops, carries on where it
+  was when it loads again, instead of rebooting. See
+  [Keeping programs running](getting-started.md#keeping-programs-running).
+- **Turtles know where they are**: `turtle.getPosition()` and `turtle.getFacing()`.
 - **`display`** is new: programs can draw images. CC has no equivalent.
 - **`os.exec`** is new: it hands the computer to a WebAssembly program.

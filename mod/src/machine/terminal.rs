@@ -120,6 +120,49 @@ impl Terminal {
         self.version = version + 1;
     }
 
+    /// The text screen as bytes, for a hibernating computer ([`super::hibernate`]). Images aren't kept.
+    pub fn save(&self) -> Vec<u8> {
+        let mut out = Vec::with_capacity(self.text.len() * 3 + 96);
+        for v in [self.width as u32, self.height as u32, self.cursor_x as u32, self.cursor_y as u32] {
+            out.extend_from_slice(&v.to_le_bytes());
+        }
+        out.extend_from_slice(&[u8::from(self.blink), self.text_colour, self.back_colour]);
+        for c in self.palette {
+            out.extend_from_slice(&c.to_le_bytes());
+        }
+        out.extend_from_slice(&self.text);
+        out.extend_from_slice(&self.fg);
+        out.extend_from_slice(&self.bg);
+        out
+    }
+
+    /// Put back a screen [`Terminal::save`] made, if it's this terminal's size. Returns whether it did.
+    pub fn load(&mut self, saved: &[u8]) -> bool {
+        let n = self.text.len();
+        if saved.len() != 16 + 3 + 64 + n * 3 {
+            return false;
+        }
+        let word = |i: usize| u32::from_le_bytes(saved[i * 4..i * 4 + 4].try_into().unwrap());
+        if word(0) as usize != self.width || word(1) as usize != self.height {
+            return false;
+        }
+        self.cursor_x = word(2) as i32;
+        self.cursor_y = word(3) as i32;
+        self.blink = saved[16] != 0;
+        self.text_colour = saved[17] & 15;
+        self.back_colour = saved[18] & 15;
+        for (i, c) in self.palette.iter_mut().enumerate() {
+            *c = u32::from_le_bytes(saved[19 + i * 4..23 + i * 4].try_into().unwrap());
+        }
+        let cells = &saved[83..];
+        self.text.copy_from_slice(&cells[..n]);
+        self.fg.copy_from_slice(&cells[n..2 * n]);
+        self.bg.copy_from_slice(&cells[2 * n..]);
+        self.graphics = None;
+        self.touch();
+        true
+    }
+
     pub fn graphics(&self) -> Option<&Graphics> {
         self.graphics.as_ref()
     }

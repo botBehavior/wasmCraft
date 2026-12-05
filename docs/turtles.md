@@ -20,11 +20,16 @@ inventory drops beside it.
 | `turtle.forward()`, `turtle.back()` | Move one block. |
 | `turtle.up()`, `turtle.down()` | |
 | `turtle.turnLeft()`, `turtle.turnRight()` | Turn in place. Turning uses no fuel. |
+| `turtle.getPosition()` | The turtle's block coordinates: `x, y, z`. |
+| `turtle.getFacing()` | The way it faces: `"north"`, `"east"`, `"south"` or `"west"`. |
 
 Every action that changes the world takes 8 game ticks (0.4 seconds) and returns `true`, or `false` and
 a reason: `"Movement obstructed"`, `"Out of fuel"`, `"Nothing to dig here"` and so on. Turtles move
 through air and fluids. The program keeps running while the turtle moves, so a turtle can travel any
 distance in one program.
+
+`getPosition` and `getFacing` are wasmCraft's: a turtle in ComputerCraft has to track where it is
+itself, or ask GPS. They answer at once, like the inventory questions.
 
 ## Fuel
 
@@ -116,10 +121,9 @@ Their source is in `/rom/programs/turtle`, and it's a good place to start readin
 
 ## Long jobs
 
-A turtle's program stops when its chunk unloads or the server stops. The turtle boots again when the
-chunk loads and runs `startup.lua`. It doesn't remember where it was in the job, so a long job should
-save its progress and pick up from it. See
-[Keeping programs running](getting-started.md#keeping-programs-running).
-
-A turtle that leaves loaded chunks stops there. Keep long-distance turtles inside chunks that stay
-loaded, or near a player.
+A turtle works only while its chunk is loaded. When the chunk unloads, or the server stops, the turtle
+hibernates: its program is saved mid-job, and when the chunk loads again it carries on exactly where it
+was, with its fuel, inventory and position as they were. A turtle left digging in a pit when everyone
+logs off finishes when someone comes back near it. See
+[Keeping programs running](getting-started.md#keeping-programs-running) for when a computer boots
+afresh instead.

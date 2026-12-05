@@ -51,6 +51,8 @@ pub struct Delivery {
 #[derive(Default)]
 pub struct Network {
     modems: HashMap<ModemKey, Modem>,
+    /// The channels a hibernated computer's modems had open, for when they attach again.
+    parked: HashMap<ModemKey, BTreeSet<u32>>,
 }
 
 fn distance(a: [f64; 3], b: [f64; 3]) -> f64 {
@@ -70,7 +72,8 @@ fn channel(v: Option<&Value>, n: usize) -> Result<u32, String> {
 impl Network {
     /// Attach (or move) a modem. Its open channels survive a move.
     pub fn attach(&mut self, key: ModemKey, dimension: &str, pos: [f64; 3], reach: Reach) {
-        let open = self.modems.remove(&key).map(|m| m.open).unwrap_or_default();
+        let mut open = self.modems.remove(&key).map(|m| m.open).unwrap_or_default();
+        open.extend(self.parked.remove(&key).unwrap_or_default());
         self.modems.insert(
             key,
             Modem {
@@ -89,6 +92,26 @@ impl Network {
     /// Every modem of a computer goes (it was removed or unloaded).
     pub fn detach_computer(&mut self, computer: u32) {
         self.modems.retain(|k, _| k.computer != computer);
+    }
+
+    /// Each of a computer's modems' open channels, by side, to save with it when it hibernates.
+    pub fn open_channels(&self, computer: u32) -> Vec<(String, Vec<u32>)> {
+        let mut out: Vec<_> = self
+            .modems
+            .iter()
+            .filter(|(k, m)| k.computer == computer && !m.open.is_empty())
+            .map(|(k, m)| (k.side.clone(), m.open.iter().copied().collect()))
+            .collect();
+        out.sort();
+        out
+    }
+
+    /// A resumed computer's modems open these channels again when they attach.
+    pub fn park(&mut self, computer: u32, channels: &[(String, Vec<u32>)]) {
+        for (side, open) in channels {
+            let key = ModemKey { computer, side: side.clone() };
+            self.parked.insert(key, open.iter().copied().filter(|c| *c <= MAX_CHANNEL).take(MAX_OPEN).collect());
+        }
     }
 
     pub fn has(&self, key: &ModemKey) -> bool {

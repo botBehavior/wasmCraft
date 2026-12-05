@@ -23,6 +23,8 @@ pub const ABI_VERSION: u32 = 0;
 pub const IMPORT_MODULE: &str = "wc";
 /// The function a guest exports as its entry point.
 pub const ENTRY: &str = "wc_main";
+/// The function a hibernation-capable guest exports to carry on from a snapshot (`machine::hibernate`).
+pub const RESUME_ENTRY: &str = "wc_resume";
 
 /// A value crossing the machine boundary. Mirrors Lua's types; a table keeps its insertion order.
 #[derive(Clone, Debug, PartialEq)]
