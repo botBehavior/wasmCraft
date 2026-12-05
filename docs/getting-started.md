@@ -9,57 +9,61 @@ All recipes are in the crafting table's redstone tab.
 
 **Computer**
 
-```
-Stone   Stone       Stone
-Stone   Redstone    Stone
-Stone   Glass Pane  Stone
-```
+<table>
+<tr><td><img src="https://minecraft.wiki/images/Invicon_Stone.png" width="32" height="32" alt="Stone" title="Stone"></td><td><img src="https://minecraft.wiki/images/Invicon_Stone.png" width="32" height="32" alt="Stone" title="Stone"></td><td><img src="https://minecraft.wiki/images/Invicon_Stone.png" width="32" height="32" alt="Stone" title="Stone"></td><td rowspan="3">➜</td><td rowspan="3"><img src="media/icons/computer.png" width="32" height="32" alt="Computer" title="Computer"></td></tr>
+<tr><td><img src="https://minecraft.wiki/images/Invicon_Stone.png" width="32" height="32" alt="Stone" title="Stone"></td><td><img src="https://minecraft.wiki/images/Invicon_Redstone.png" width="32" height="32" alt="Redstone" title="Redstone"></td><td><img src="https://minecraft.wiki/images/Invicon_Stone.png" width="32" height="32" alt="Stone" title="Stone"></td></tr>
+<tr><td><img src="https://minecraft.wiki/images/Invicon_Stone.png" width="32" height="32" alt="Stone" title="Stone"></td><td><img src="https://minecraft.wiki/images/Invicon_Glass_Pane.png" width="32" height="32" alt="Glass Pane" title="Glass Pane"></td><td><img src="https://minecraft.wiki/images/Invicon_Stone.png" width="32" height="32" alt="Stone" title="Stone"></td></tr>
+</table>
 
 **Turtle**
 
-```
-Iron Ingot  Iron Ingot  Iron Ingot
-Iron Ingot  Computer    Iron Ingot
-Iron Ingot  Chest       Iron Ingot
-```
+<table>
+<tr><td><img src="https://minecraft.wiki/images/Invicon_Iron_Ingot.png" width="32" height="32" alt="Iron Ingot" title="Iron Ingot"></td><td><img src="https://minecraft.wiki/images/Invicon_Iron_Ingot.png" width="32" height="32" alt="Iron Ingot" title="Iron Ingot"></td><td><img src="https://minecraft.wiki/images/Invicon_Iron_Ingot.png" width="32" height="32" alt="Iron Ingot" title="Iron Ingot"></td><td rowspan="3">➜</td><td rowspan="3"><img src="media/icons/turtle.png" width="32" height="32" alt="Turtle" title="Turtle"></td></tr>
+<tr><td><img src="https://minecraft.wiki/images/Invicon_Iron_Ingot.png" width="32" height="32" alt="Iron Ingot" title="Iron Ingot"></td><td><img src="media/icons/computer.png" width="32" height="32" alt="Computer" title="Computer"></td><td><img src="https://minecraft.wiki/images/Invicon_Iron_Ingot.png" width="32" height="32" alt="Iron Ingot" title="Iron Ingot"></td></tr>
+<tr><td><img src="https://minecraft.wiki/images/Invicon_Iron_Ingot.png" width="32" height="32" alt="Iron Ingot" title="Iron Ingot"></td><td><img src="https://minecraft.wiki/images/Invicon_Chest.png" width="32" height="32" alt="Chest" title="Chest"></td><td><img src="https://minecraft.wiki/images/Invicon_Iron_Ingot.png" width="32" height="32" alt="Iron Ingot" title="Iron Ingot"></td></tr>
+</table>
 
 **Monitor**
 
-```
-Stone   Stone       Stone
-Stone   Glass Pane  Stone
-Stone   Stone       Stone
-```
+<table>
+<tr><td><img src="https://minecraft.wiki/images/Invicon_Stone.png" width="32" height="32" alt="Stone" title="Stone"></td><td><img src="https://minecraft.wiki/images/Invicon_Stone.png" width="32" height="32" alt="Stone" title="Stone"></td><td><img src="https://minecraft.wiki/images/Invicon_Stone.png" width="32" height="32" alt="Stone" title="Stone"></td><td rowspan="3">➜</td><td rowspan="3"><img src="media/icons/monitor.png" width="32" height="32" alt="Monitor" title="Monitor"></td></tr>
+<tr><td><img src="https://minecraft.wiki/images/Invicon_Stone.png" width="32" height="32" alt="Stone" title="Stone"></td><td><img src="https://minecraft.wiki/images/Invicon_Glass_Pane.png" width="32" height="32" alt="Glass Pane" title="Glass Pane"></td><td><img src="https://minecraft.wiki/images/Invicon_Stone.png" width="32" height="32" alt="Stone" title="Stone"></td></tr>
+<tr><td><img src="https://minecraft.wiki/images/Invicon_Stone.png" width="32" height="32" alt="Stone" title="Stone"></td><td><img src="https://minecraft.wiki/images/Invicon_Stone.png" width="32" height="32" alt="Stone" title="Stone"></td><td><img src="https://minecraft.wiki/images/Invicon_Stone.png" width="32" height="32" alt="Stone" title="Stone"></td></tr>
+</table>
 
 **Wireless Modem**
 
-```
-Stone   Stone       Stone
-Stone   Ender Pearl Stone
-Stone   Stone       Stone
-```
+<table>
+<tr><td><img src="https://minecraft.wiki/images/Invicon_Stone.png" width="32" height="32" alt="Stone" title="Stone"></td><td><img src="https://minecraft.wiki/images/Invicon_Stone.png" width="32" height="32" alt="Stone" title="Stone"></td><td><img src="https://minecraft.wiki/images/Invicon_Stone.png" width="32" height="32" alt="Stone" title="Stone"></td><td rowspan="3">➜</td><td rowspan="3"><img src="media/icons/wireless_modem.png" width="32" height="32" alt="Wireless Modem" title="Wireless Modem"></td></tr>
+<tr><td><img src="https://minecraft.wiki/images/Invicon_Stone.png" width="32" height="32" alt="Stone" title="Stone"></td><td><img src="https://minecraft.wiki/images/Invicon_Ender_Pearl.png" width="32" height="32" alt="Ender Pearl" title="Ender Pearl"></td><td><img src="https://minecraft.wiki/images/Invicon_Stone.png" width="32" height="32" alt="Stone" title="Stone"></td></tr>
+<tr><td><img src="https://minecraft.wiki/images/Invicon_Stone.png" width="32" height="32" alt="Stone" title="Stone"></td><td><img src="https://minecraft.wiki/images/Invicon_Stone.png" width="32" height="32" alt="Stone" title="Stone"></td><td><img src="https://minecraft.wiki/images/Invicon_Stone.png" width="32" height="32" alt="Stone" title="Stone"></td></tr>
+</table>
 
 **Disk Drive**
 
-```
-Stone   Stone     Stone
-Stone   Redstone  Stone
-Stone   Redstone  Stone
-```
+<table>
+<tr><td><img src="https://minecraft.wiki/images/Invicon_Stone.png" width="32" height="32" alt="Stone" title="Stone"></td><td><img src="https://minecraft.wiki/images/Invicon_Stone.png" width="32" height="32" alt="Stone" title="Stone"></td><td><img src="https://minecraft.wiki/images/Invicon_Stone.png" width="32" height="32" alt="Stone" title="Stone"></td><td rowspan="3">➜</td><td rowspan="3"><img src="media/icons/disk_drive.png" width="32" height="32" alt="Disk Drive" title="Disk Drive"></td></tr>
+<tr><td><img src="https://minecraft.wiki/images/Invicon_Stone.png" width="32" height="32" alt="Stone" title="Stone"></td><td><img src="https://minecraft.wiki/images/Invicon_Redstone.png" width="32" height="32" alt="Redstone" title="Redstone"></td><td><img src="https://minecraft.wiki/images/Invicon_Stone.png" width="32" height="32" alt="Stone" title="Stone"></td></tr>
+<tr><td><img src="https://minecraft.wiki/images/Invicon_Stone.png" width="32" height="32" alt="Stone" title="Stone"></td><td><img src="https://minecraft.wiki/images/Invicon_Redstone.png" width="32" height="32" alt="Redstone" title="Redstone"></td><td><img src="https://minecraft.wiki/images/Invicon_Stone.png" width="32" height="32" alt="Stone" title="Stone"></td></tr>
+</table>
 
 **Floppy Disk**: paper and redstone, anywhere in the grid.
+
+<table>
+<tr><td><img src="https://minecraft.wiki/images/Invicon_Paper.png" width="32" height="32" alt="Paper" title="Paper"></td><td><img src="https://minecraft.wiki/images/Invicon_Redstone.png" width="32" height="32" alt="Redstone" title="Redstone"></td><td rowspan="1">➜</td><td rowspan="1"><img src="media/icons/floppy_disk.png" width="32" height="32" alt="Floppy Disk" title="Floppy Disk"></td></tr>
+</table>
 
 **Equipped turtles**: put a turtle and one of these anywhere in the grid to get a turtle with it already
 equipped.
 
 | Add | Get |
 | --- | --- |
-| Diamond Pickaxe | Mining Turtle |
-| Diamond Axe | Felling Turtle |
-| Diamond Shovel | Digging Turtle |
-| Diamond Hoe | Farming Turtle |
-| Diamond Sword | Melee Turtle |
-| Crafting Table | Crafty Turtle |
+| <img src="https://minecraft.wiki/images/Invicon_Diamond_Pickaxe.png" width="32" height="32" alt="Diamond Pickaxe" title="Diamond Pickaxe"> Diamond Pickaxe | <img src="media/icons/turtle.png" width="32" height="32" alt="Turtle" title="Turtle"> Mining Turtle |
+| <img src="https://minecraft.wiki/images/Invicon_Diamond_Axe.png" width="32" height="32" alt="Diamond Axe" title="Diamond Axe"> Diamond Axe | <img src="media/icons/turtle.png" width="32" height="32" alt="Turtle" title="Turtle"> Felling Turtle |
+| <img src="https://minecraft.wiki/images/Invicon_Diamond_Shovel.png" width="32" height="32" alt="Diamond Shovel" title="Diamond Shovel"> Diamond Shovel | <img src="media/icons/turtle.png" width="32" height="32" alt="Turtle" title="Turtle"> Digging Turtle |
+| <img src="https://minecraft.wiki/images/Invicon_Diamond_Hoe.png" width="32" height="32" alt="Diamond Hoe" title="Diamond Hoe"> Diamond Hoe | <img src="media/icons/turtle.png" width="32" height="32" alt="Turtle" title="Turtle"> Farming Turtle |
+| <img src="https://minecraft.wiki/images/Invicon_Diamond_Sword.png" width="32" height="32" alt="Diamond Sword" title="Diamond Sword"> Diamond Sword | <img src="media/icons/turtle.png" width="32" height="32" alt="Turtle" title="Turtle"> Melee Turtle |
+| <img src="https://minecraft.wiki/images/Invicon_Crafting_Table.png" width="32" height="32" alt="Crafting Table" title="Crafting Table"> Crafting Table | <img src="media/icons/turtle.png" width="32" height="32" alt="Turtle" title="Turtle"> Crafty Turtle |
 | Wireless Modem | Wireless Turtle |
 
 You can also equip and unequip items on a turtle later, with `equip` and `unequip` or from a program.
@@ -125,8 +129,8 @@ for good. See [Keeping programs running](#keeping-programs-running).
 
 ## Your first turtle
 
-Craft a Mining Turtle and place it. A turtle faces you when you place it, so `forward` moves it toward
-you. Place it from the side you want it to head toward.
+Craft a Mining Turtle and place it. A turtle faces away from you when you place it, so `forward`
+moves it the way you were looking.
 
 Right-click it. A turtle's screen has its terminal and its 16-slot inventory above yours. Put some coal
 in its inventory, then type:

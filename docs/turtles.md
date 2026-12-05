@@ -6,9 +6,9 @@ The [Rust SDK](rust.md) has the same functions in `wasmcraft_sdk::turtle`.
 
 ## Placing and opening
 
-A turtle faces you when you place it. Right-click it to open its screen: its terminal at the top, its
-inventory below that, and yours at the bottom. Hoppers and other mods can reach its inventory like a
-chest's.
+A turtle faces away from you when you place it. Right-click it to open its screen: its terminal at
+the top, its inventory below that, and yours at the bottom. Hoppers and other mods can reach its
+inventory like a chest's.
 
 Break a turtle and it drops as an item that keeps its ID, label, files, fuel and equipped items. Its
 inventory drops beside it.

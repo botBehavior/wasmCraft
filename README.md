@@ -78,11 +78,11 @@ version. See [Running a server](docs/server.md).
 
 Craft a computer from seven stone, a redstone dust and a glass pane:
 
-```
-Stone   Stone       Stone
-Stone   Redstone    Stone
-Stone   Glass Pane  Stone
-```
+<table>
+<tr><td><img src="https://minecraft.wiki/images/Invicon_Stone.png" width="32" height="32" alt="Stone" title="Stone"></td><td><img src="https://minecraft.wiki/images/Invicon_Stone.png" width="32" height="32" alt="Stone" title="Stone"></td><td><img src="https://minecraft.wiki/images/Invicon_Stone.png" width="32" height="32" alt="Stone" title="Stone"></td><td rowspan="3">➜</td><td rowspan="3"><img src="docs/media/icons/computer.png" width="32" height="32" alt="Computer" title="Computer"></td></tr>
+<tr><td><img src="https://minecraft.wiki/images/Invicon_Stone.png" width="32" height="32" alt="Stone" title="Stone"></td><td><img src="https://minecraft.wiki/images/Invicon_Redstone.png" width="32" height="32" alt="Redstone" title="Redstone"></td><td><img src="https://minecraft.wiki/images/Invicon_Stone.png" width="32" height="32" alt="Stone" title="Stone"></td></tr>
+<tr><td><img src="https://minecraft.wiki/images/Invicon_Stone.png" width="32" height="32" alt="Stone" title="Stone"></td><td><img src="https://minecraft.wiki/images/Invicon_Glass_Pane.png" width="32" height="32" alt="Glass Pane" title="Glass Pane"></td><td><img src="https://minecraft.wiki/images/Invicon_Stone.png" width="32" height="32" alt="Stone" title="Stone"></td></tr>
+</table>
 
 Place it and right-click it. Then try:
 
@@ -97,8 +97,16 @@ Place it and right-click it. Then try:
 **hold** <kbd>Ctrl</kbd>+<kbd>T</kbd> for a second. Hold <kbd>Ctrl</kbd>+<kbd>R</kbd> to reboot and
 <kbd>Ctrl</kbd>+<kbd>S</kbd> to shut down.
 
-For a turtle, put a computer in the middle of seven iron ingots with a chest below it. Craft that turtle
-with a diamond pickaxe to get a Mining Turtle. Right-click it, put coal in its inventory, then type:
+For a turtle, put a computer in the middle of seven iron ingots with a chest below it:
+
+<table>
+<tr><td><img src="https://minecraft.wiki/images/Invicon_Iron_Ingot.png" width="32" height="32" alt="Iron Ingot" title="Iron Ingot"></td><td><img src="https://minecraft.wiki/images/Invicon_Iron_Ingot.png" width="32" height="32" alt="Iron Ingot" title="Iron Ingot"></td><td><img src="https://minecraft.wiki/images/Invicon_Iron_Ingot.png" width="32" height="32" alt="Iron Ingot" title="Iron Ingot"></td><td rowspan="3">➜</td><td rowspan="3"><img src="docs/media/icons/turtle.png" width="32" height="32" alt="Turtle" title="Turtle"></td></tr>
+<tr><td><img src="https://minecraft.wiki/images/Invicon_Iron_Ingot.png" width="32" height="32" alt="Iron Ingot" title="Iron Ingot"></td><td><img src="docs/media/icons/computer.png" width="32" height="32" alt="Computer" title="Computer"></td><td><img src="https://minecraft.wiki/images/Invicon_Iron_Ingot.png" width="32" height="32" alt="Iron Ingot" title="Iron Ingot"></td></tr>
+<tr><td><img src="https://minecraft.wiki/images/Invicon_Iron_Ingot.png" width="32" height="32" alt="Iron Ingot" title="Iron Ingot"></td><td><img src="https://minecraft.wiki/images/Invicon_Chest.png" width="32" height="32" alt="Chest" title="Chest"></td><td><img src="https://minecraft.wiki/images/Invicon_Iron_Ingot.png" width="32" height="32" alt="Iron Ingot" title="Iron Ingot"></td></tr>
+</table>
+
+Craft that turtle with a diamond pickaxe to get a Mining Turtle. Right-click it, put coal in its
+inventory, then type:
 
 ```
 > refuel
