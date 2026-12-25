@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1 (alpha)
+
+- The package carries the full license of [rilua](https://github.com/wowemulation-dev/rilua), the Lua
+  interpreter in the default OS. Earlier packages only named it. Nothing else changed.
+
 ## 0.3.0 (alpha)
 
 - **For Minecraft 26.4.1** (Horizon revision `ee172b7`). For Minecraft 26.3, stay on 0.2.0.
