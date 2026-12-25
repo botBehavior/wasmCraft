@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use super::common::Rig;
-use crate::machine::turtle::{Block, Facing, Pos, Stack, Turtle, TurtleWorld};
+use crate::machine::turtle::{BlockInfo, Facing, Pos, Stack, Turtle, TurtleWorld};
 use crate::machine::{Value, World};
 
 /// A world of named blocks with a chest, for running turtle programs.
@@ -15,8 +15,8 @@ struct Grid {
 }
 
 impl TurtleWorld for Grid {
-    fn block(&self, pos: Pos) -> Option<Block> {
-        self.blocks.get(&pos).map(|n| Block {
+    fn block(&self, pos: Pos) -> Option<BlockInfo> {
+        self.blocks.get(&pos).map(|n| BlockInfo {
             name: n.clone(),
             state: vec![],
             tags: vec![],

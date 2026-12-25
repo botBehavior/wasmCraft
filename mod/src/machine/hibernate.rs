@@ -62,9 +62,9 @@ pub fn stamp(boot_wasm: &[u8]) -> u64 {
     h
 }
 
-struct Writer(Vec<u8>);
+struct SnapshotWriter(Vec<u8>);
 
-impl Writer {
+impl SnapshotWriter {
     fn u8(&mut self, v: u8) {
         self.0.push(v);
     }
@@ -83,9 +83,9 @@ impl Writer {
     }
 }
 
-struct Reader<'a>(&'a [u8]);
+struct SnapshotReader<'a>(&'a [u8]);
 
-impl<'a> Reader<'a> {
+impl<'a> SnapshotReader<'a> {
     fn take(&mut self, n: usize) -> Option<&'a [u8]> {
         if self.0.len() < n {
             return None;
@@ -122,7 +122,7 @@ impl<'a> Reader<'a> {
 
 impl Snapshot {
     pub fn encode(&self) -> Vec<u8> {
-        let mut w = Writer(Vec::with_capacity(self.memory.len() / 2 + 4096));
+        let mut w = SnapshotWriter(Vec::with_capacity(self.memory.len() / 2 + 4096));
         w.0.extend_from_slice(MAGIC);
         w.u64(self.stamp);
         w.u64(self.saved_at);
@@ -179,7 +179,7 @@ impl Snapshot {
     }
 
     pub fn decode(bytes: &[u8]) -> Option<Snapshot> {
-        let mut r = Reader(bytes);
+        let mut r = SnapshotReader(bytes);
         if r.take(MAGIC.len())? != MAGIC {
             return None;
         }

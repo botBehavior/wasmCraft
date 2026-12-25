@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0 (alpha)
+
+- **For Minecraft 26.4.1** (Horizon revision `ee172b7`). For Minecraft 26.3, stay on 0.2.0.
+- Running computers are saved against a crash every five minutes, as documented. wasmCraft counted each
+  game tick twice, so it saved them every two and a half.
+- Some of wasmCraft's internal types shared names with types in Horizon's mod API, which made
+  Horizon's compatibility check report changes that didn't affect it. They're renamed.
+
+Clients and servers must both run 0.3.0. Computers running when a server moves to 0.3.0 boot afresh
+once; their files, labels and IDs are kept. Back up your world before moving it to 26.4.1.
+
 ## 0.2.0 (alpha)
 
 - **Computers hibernate.** When a computer's chunk unloads, or the server stops, wasmCraft saves the

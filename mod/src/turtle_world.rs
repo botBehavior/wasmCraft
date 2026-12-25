@@ -2,7 +2,7 @@
 
 use mod_api::{BlockUpdateFlags, HostBlockStates, ItemStack, LevelRef, ServerHost};
 
-use crate::machine::turtle::{Block, Pos, Stack, TurtleWorld};
+use crate::machine::turtle::{BlockInfo, Pos, Stack, TurtleWorld};
 use crate::machine::Value;
 
 pub struct GameTurtle<'a> {
@@ -109,7 +109,7 @@ impl GameTurtle<'_> {
 }
 
 impl TurtleWorld for GameTurtle<'_> {
-    fn block(&self, pos: Pos) -> Option<Block> {
+    fn block(&self, pos: Pos) -> Option<BlockInfo> {
         let s = self.state_string(pos)?;
         let (name, props) = match s.split_once('[') {
             Some((n, rest)) => (n.to_string(), rest.trim_end_matches(']').to_string()),
@@ -131,7 +131,7 @@ impl TurtleWorld for GameTurtle<'_> {
             })
             .collect();
         let fluid = matches!(name.as_str(), "minecraft:water" | "minecraft:lava" | "minecraft:bubble_column");
-        Some(Block { name, state, tags: vec![], fluid })
+        Some(BlockInfo { name, state, tags: vec![], fluid })
     }
 
     fn dig(&mut self, pos: Pos, tool: &str) -> Result<Vec<Stack>, String> {

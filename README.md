@@ -12,7 +12,7 @@
 ![A wasmCraft base: a monitor showing a live fleet dashboard, GPS towers, and a turtle building a stone tower](docs/media/hero.jpg)
 
 wasmCraft adds computers, turtles, monitors, disk drives and wireless modems to Horizon, the Rust
-rebuild of Minecraft: Java Edition 26.3. Place a computer and it boots into a Lua shell with an editor,
+rebuild of Minecraft: Java Edition 26.4. Place a computer and it boots into a Lua shell with an editor,
 so you can type `turtle.forward()` and watch a robot move. If you've played ComputerCraft, the APIs will
 be familiar.
 
@@ -63,8 +63,8 @@ Build it yourself with [`examples/doom`](examples/doom). The footage uses
 ## Install
 
 wasmCraft is a native Horizon mod. The Horizon launcher compiles it on your machine against the exact
-game build it pins, so you need the launcher and an instance on that build (game version 26.3, Horizon
-revision `f1bb66f`).
+game build it pins, so you need the launcher and an instance on that build (game version 26.4.1, Horizon
+revision `ee172b7`).
 
 1. In the Horizon launcher, open **Mods**, search for **wasmCraft**, and install it into an instance.
    Or choose **Add from GitHub** and paste this repository's address.

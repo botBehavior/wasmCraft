@@ -528,10 +528,10 @@ struct Live {
     monitors: Monitors,
     drives: HashMap<(&'static str, [i32; 3]), Drive>,
     /// Each computer's peripherals, as its last tick found them.
-    attached: HashMap<u32, Attached>,
+    attached: HashMap<u32, ComputerPeripherals>,
 }
 
-struct Attached {
+struct ComputerPeripherals {
     dimension: &'static str,
     peripherals: Vec<Peripheral>,
 }
@@ -930,7 +930,7 @@ pub fn tick_machine(host: &mut dyn ServerHost, pos: [i32; 3], saved: &Saved, tur
                 };
                 peripherals.push(Peripheral { side, kind });
             }
-            live.attached.insert(id, Attached { dimension, peripherals });
+            live.attached.insert(id, ComputerPeripherals { dimension, peripherals });
         }
         // Modems attach where they are this tick and leave when they're gone.
         let centre = [f64::from(pos[0]) + 0.5, f64::from(pos[1]) + 0.5, f64::from(pos[2]) + 0.5];

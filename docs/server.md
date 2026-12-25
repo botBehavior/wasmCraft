@@ -14,8 +14,8 @@ with the same OS and architecture as the server.
 
    ```sh
    horizon-launcher native-build wasmCraft/mod \
-     --server-output /srv/horizon/engine-wasmcraft-0.1.0 \
-     --version nightly-2026-11-22-f1bb66f \
+     --server-output /srv/horizon/engine-wasmcraft-0.3.0 \
+     --version nightly-2026-12-24-ee172b7 \
      --trust-native-code
    ```
 
@@ -23,7 +23,7 @@ with the same OS and architecture as the server.
 3. Point the server at that engine and restart it:
 
    ```sh
-   horizon-server --dir /srv/horizon/server config set engine.path=/srv/horizon/engine-wasmcraft-0.1.0/horizon-engine
+   horizon-server --dir /srv/horizon/server config set engine.path=/srv/horizon/engine-wasmcraft-0.3.0/horizon-engine
    horizon-server --dir /srv/horizon/server restart
    ```
 

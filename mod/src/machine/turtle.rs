@@ -111,7 +111,7 @@ impl Stack {
 
 /// A block, as `turtle.inspect` reports it.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Block {
+pub struct BlockInfo {
     pub name: String,
     /// Block state properties.
     pub state: Vec<(String, Value)>,
@@ -123,7 +123,7 @@ pub struct Block {
 /// What the game provides for a turtle at `pos`. Positions are block coordinates.
 pub trait TurtleWorld {
     /// The block at `pos`, or `None` for air.
-    fn block(&self, pos: Pos) -> Option<Block>;
+    fn block(&self, pos: Pos) -> Option<BlockInfo>;
     /// Break the block at `pos` as `tool` (an item id) would; its drops.
     fn dig(&mut self, pos: Pos, tool: &str) -> Result<Vec<Stack>, String>;
     /// Place `item` at `pos`, from a turtle at `from`.
@@ -671,8 +671,8 @@ pub(crate) mod tests {
     }
 
     impl TurtleWorld for Grid {
-        fn block(&self, pos: Pos) -> Option<Block> {
-            self.blocks.get(&pos).map(|n| Block {
+        fn block(&self, pos: Pos) -> Option<BlockInfo> {
+            self.blocks.get(&pos).map(|n| BlockInfo {
                 name: n.clone(),
                 state: vec![],
                 tags: vec![],

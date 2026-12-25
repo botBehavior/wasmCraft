@@ -241,12 +241,12 @@ pub fn decode_reply(bytes: &[u8]) -> Result<Result<Vec<Value>, String>, DecodeEr
     }
 }
 
-struct Reader<'a> {
+struct ValueReader<'a> {
     b: &'a [u8],
     pos: usize,
 }
 
-impl Reader<'_> {
+impl ValueReader<'_> {
     fn value(&mut self, depth: usize) -> Result<Value, DecodeError> {
         let start = self.pos;
         let tag = *self.b.get(self.pos).ok_or(DecodeError(start))?;
@@ -312,7 +312,7 @@ impl Reader<'_> {
 }
 
 pub fn decode_values(bytes: &[u8]) -> Result<Vec<Value>, DecodeError> {
-    let mut r = Reader { b: bytes, pos: 0 };
+    let mut r = ValueReader { b: bytes, pos: 0 };
     let mut out = Vec::new();
     while r.pos < bytes.len() {
         out.push(r.value(0)?);

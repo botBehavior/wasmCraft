@@ -1,6 +1,6 @@
 [package]
 name = "mod-wasmcraft"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 license = "Apache-2.0"
 authors = ["botbehavior"]
@@ -13,4 +13,4 @@ publish = false
 # pinned with `horizon-launcher native-lock .` before building.
 horizon-mod-api = { path = ".horizon/sdk/api/crates/horizon-mod-api" }
 # The same Wasmtime the game uses, with only what a computer needs.
-wasmtime = { version = "=50.0.1", default-features = false, features = ["runtime", "cranelift", "std"] }
+wasmtime = { version = "=50.0.4", default-features = false, features = ["runtime", "cranelift", "std"] }

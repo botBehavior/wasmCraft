@@ -591,7 +591,11 @@ impl Hooks for WasmCraft {
         server::player_joined(event.player);
     }
 
-    fn server_tick(&self, host: &mut dyn ServerHost, _: &mut ServerTickEvent<'_>) {
+    fn server_tick(&self, host: &mut dyn ServerHost, event: &mut ServerTickEvent<'_>) {
+        // The hook runs at both ends of a tick; count each tick once, after the computers have run.
+        if !matches!(event.phase, mod_api::ServerTickPhase::ServerTickEnd { .. }) {
+            return;
+        }
         server::server_tick(host);
         sync_names(host);
     }
