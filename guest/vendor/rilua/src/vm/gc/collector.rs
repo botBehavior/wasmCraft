@@ -1712,6 +1712,21 @@ mod tests {
     }
 
     #[test]
+    fn a_dead_string_made_again_before_its_sweep_survives() {
+        let mut state = LuaState::new();
+        state.gc.intern_string(b"made, dropped, made again");
+        while state.gc.gc_state.phase != GcPhase::SweepString {
+            state.gc_singlestep().unwrap();
+        }
+        let again = state.gc.intern_string(b"made, dropped, made again");
+        while state.gc.gc_state.phase != GcPhase::Finalize {
+            state.gc_singlestep().unwrap();
+        }
+        assert!(state.gc.string_arena.get(again).is_some());
+        assert_eq!(state.gc.intern_string(b"made, dropped, made again"), again);
+    }
+
+    #[test]
     fn full_gc_collects_unreachable_table() {
         let mut state = LuaState::new();
 
