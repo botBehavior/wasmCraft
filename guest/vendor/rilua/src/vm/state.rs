@@ -857,7 +857,9 @@ impl LuaState {
                             traceback: vec![],
                         })
                     })?;
+                    let before = table.estimated_memory();
                     table.raw_set(key, value, &self.gc.string_arena)?;
+                    self.gc.gc_state.total_bytes += table.estimated_memory().saturating_sub(before);
                     self.gc.barrier_back(table_ref);
                     return Ok(());
                 }
@@ -894,7 +896,9 @@ impl LuaState {
                                 traceback: vec![],
                             })
                         })?;
+                        let before = table.estimated_memory();
                         table.raw_set(key, value, &self.gc.string_arena)?;
+                        self.gc.gc_state.total_bytes += table.estimated_memory().saturating_sub(before);
                         self.gc.barrier_back(table_ref);
                         return Ok(());
                     }

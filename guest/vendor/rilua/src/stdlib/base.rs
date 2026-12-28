@@ -692,7 +692,9 @@ pub fn lua_rawset(state: &mut LuaState) -> LuaResult<u32> {
         .tables
         .get_mut(table_ref)
         .ok_or_else(|| bad_argument("rawset", 1, "invalid table"))?;
+    let before = table.estimated_memory();
     table.raw_set(key, value, &state.gc.string_arena)?;
+    state.gc.gc_state.total_bytes += table.estimated_memory().saturating_sub(before);
     // Write barrier: table was mutated.
     state.gc.barrier_back(table_ref);
 

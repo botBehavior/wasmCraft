@@ -82,8 +82,11 @@ fn set_raw(state: &mut LuaState, tref: GcRef<Table>, idx: i64, val: Val) -> LuaR
         .tables
         .get_mut(tref)
         .ok_or_else(|| simple_error("table not found".into()))?;
+    let before = t.estimated_memory();
     #[allow(clippy::cast_precision_loss)]
-    t.raw_set(Val::Num(idx as f64), val, strings)
+    t.raw_set(Val::Num(idx as f64), val, strings)?;
+    state.gc.gc_state.total_bytes += t.estimated_memory().saturating_sub(before);
+    Ok(())
 }
 
 /// Get the length of a table (#t).

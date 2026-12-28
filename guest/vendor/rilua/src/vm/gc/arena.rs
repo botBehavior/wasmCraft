@@ -406,14 +406,15 @@ impl<T> Arena<T> {
         new_color: Color,
         start: u32,
         max_count: u32,
-    ) -> (u32, u32, bool) {
+        size: impl Fn(&T) -> usize,
+    ) -> (usize, u32, bool) {
         let start_usize = start as usize;
         let total = self.entries.len() as u32;
         let dead_byte = color_to_byte(dead_color);
         let new_byte = color_to_byte(new_color);
         let mut local_free_head = self.free_head;
         let mut local_len = self.len;
-        let mut freed = 0u32;
+        let mut freed = 0;
         let mut occupied_seen = 0u32;
         let mut scanned = 0u32;
 
@@ -435,6 +436,10 @@ impl<T> Arena<T> {
             }
 
             if *color_byte == dead_byte {
+                // wasmCraft: what the object really held, for the collector's pace.
+                if let EntryState::Occupied { value, .. } = &entry.state {
+                    freed += size(value);
+                }
                 entry.state = EntryState::Free {
                     next_free: local_free_head,
                 };
@@ -442,7 +447,6 @@ impl<T> Arena<T> {
                 local_free_head = Some(abs_index);
                 local_len -= 1;
                 *color_byte = COLOR_FREE;
-                freed += 1;
             } else {
                 *color_byte = new_byte;
             }
