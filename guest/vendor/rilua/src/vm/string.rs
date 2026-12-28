@@ -205,10 +205,12 @@ impl StringTable {
                 && s.data.len() == data.len()
                 && *s.data == *data
             {
-                // Found existing string.
-                // Resurrection of dead strings will be added with the
-                // GC collector (Phase 7). For now, all valid refs are
-                // returned as-is.
+                // Found existing string. During a sweep it may be dead and not swept yet:
+                // bring it back, or the sweep would free it under its new owner
+                // (`changewhite` in PUC-Rio's `luaS_newlstr`).
+                if arena.color(r) == Some(current_white.other_white()) {
+                    arena.set_color(r, current_white);
+                }
                 return r;
             }
         }

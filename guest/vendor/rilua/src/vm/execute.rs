@@ -1813,6 +1813,9 @@ pub fn execute(state: &mut LuaState) -> LuaResult<()> {
                             // Restore top for fixed results.
                             if c != 0 {
                                 state.top = state.call_stack[state.ci].top;
+                                // wasmCraft: a loop that only calls library functions makes strings too, and
+                                // never came to an opcode that collects.
+                                state.gc_check()?;
                             }
                             // Break to outer loop to re-read env -- Rust
                             // functions like module() can change the running

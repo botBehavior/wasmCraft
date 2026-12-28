@@ -145,6 +145,10 @@ pub const DEFAULT_GC_STEPMUL: u32 = 200;
 /// PUC-Rio defers the first collection; we use a reasonable default.
 const INITIAL_GC_THRESHOLD: usize = 64 * 1024;
 
+/// The most that is allocated between one collection and the next, so that a program with much in use doesn't run out of
+/// a computer's memory while half of it is garbage (bytes).
+const MAX_GROWTH: usize = 8 * 1024 * 1024;
+
 /// Step size for incremental GC scheduling (bytes).
 /// Reference: `GCSTEPSIZE` in `lgc.c`.
 pub const GCSTEPSIZE: usize = 1024;
@@ -180,6 +184,17 @@ pub const EST_USERDATA_SIZE: usize = 48;
 
 /// Estimated size of a thread object (bytes).
 pub const EST_THREAD_SIZE: usize = 256;
+
+// wasmCraft: what an object holds, with its contents.
+fn string_size(s: &LuaString) -> usize {
+    EST_STRING_SIZE + s.data().len()
+}
+fn table_size(t: &Table) -> usize {
+    EST_TABLE_SIZE + t.estimated_memory()
+}
+fn thread_size(t: &LuaThread) -> usize {
+    EST_THREAD_SIZE + t.stack.capacity() * 16 + t.call_stack.capacity() * 40
+}
 
 // ---------------------------------------------------------------------------
 // GcState: collection pacing fields (stored in Gc)
@@ -1053,11 +1068,10 @@ impl Gc {
         let new_white = self.current_white;
         let start = self.gc_state.sweep_cursor.slot_position;
 
-        let (freed, next_pos, is_done) = self
+        let (freed_bytes, next_pos, is_done) = self
             .string_arena
-            .sweep_partial(dead, new_white, start, GCSWEEPMAX);
+            .sweep_partial(dead, new_white, start, GCSWEEPMAX, string_size);
 
-        let freed_bytes = freed as usize * EST_STRING_SIZE;
         // PUC-Rio decrements totalbytes inside freeobj(); we must do the same
         // so that threshold/debt calculations in the step loop are correct.
         self.gc_state.total_bytes = self.gc_state.total_bytes.saturating_sub(freed_bytes);
@@ -1089,41 +1103,40 @@ impl Gc {
         let arena_idx = self.gc_state.sweep_cursor.arena_index;
         let start = self.gc_state.sweep_cursor.slot_position;
 
-        let (freed, est_size, next_pos, is_arena_done) = match arena_idx {
+        let (freed_bytes, next_pos, is_arena_done) = match arena_idx {
             0 => {
                 let (f, np, done) = self
                     .tables
-                    .sweep_partial(dead, new_white, start, GCSWEEPMAX);
-                (f, EST_TABLE_SIZE, np, done)
+                    .sweep_partial(dead, new_white, start, GCSWEEPMAX, table_size);
+                (f, np, done)
             }
             1 => {
                 let (f, np, done) = self
                     .closures
-                    .sweep_partial(dead, new_white, start, GCSWEEPMAX);
-                (f, EST_CLOSURE_SIZE, np, done)
+                    .sweep_partial(dead, new_white, start, GCSWEEPMAX, |_| EST_CLOSURE_SIZE);
+                (f, np, done)
             }
             2 => {
                 let (f, np, done) = self
                     .upvalues
-                    .sweep_partial(dead, new_white, start, GCSWEEPMAX);
-                (f, EST_UPVALUE_SIZE, np, done)
+                    .sweep_partial(dead, new_white, start, GCSWEEPMAX, |_| EST_UPVALUE_SIZE);
+                (f, np, done)
             }
             3 => {
                 let (f, np, done) = self
                     .userdata
-                    .sweep_partial(dead, new_white, start, GCSWEEPMAX);
-                (f, EST_USERDATA_SIZE, np, done)
+                    .sweep_partial(dead, new_white, start, GCSWEEPMAX, |_| EST_USERDATA_SIZE);
+                (f, np, done)
             }
             _ => {
                 // Arena 4 = threads (last one)
                 let (f, np, done) = self
                     .threads
-                    .sweep_partial(dead, new_white, start, GCSWEEPMAX);
-                (f, EST_THREAD_SIZE, np, done)
+                    .sweep_partial(dead, new_white, start, GCSWEEPMAX, thread_size);
+                (f, np, done)
             }
         };
 
-        let freed_bytes = freed as usize * est_size;
         // PUC-Rio decrements totalbytes inside freeobj(); we must do the same
         // so that threshold/debt calculations in the step loop are correct.
         self.gc_state.total_bytes = self.gc_state.total_bytes.saturating_sub(freed_bytes);
@@ -1204,14 +1217,15 @@ impl Gc {
     // Memory tracking
     // -----------------------------------------------------------------------
 
-    /// Estimates total memory from arena occupancy.
+    /// Adds up what every object holds: the bytes of strings, the slots of tables and the stacks of threads too.
+    /// (wasmCraft: the original counted each object as if it were empty.)
     pub fn estimate_memory(&self) -> usize {
-        let strings = self.string_arena.len() as usize * EST_STRING_SIZE;
-        let tables = self.tables.len() as usize * EST_TABLE_SIZE;
+        let strings: usize = self.string_arena.iter().map(|(_, s, _)| string_size(s)).sum();
+        let tables: usize = self.tables.iter().map(|(_, t, _)| table_size(t)).sum();
         let closures = self.closures.len() as usize * EST_CLOSURE_SIZE;
         let upvalues = self.upvalues.len() as usize * EST_UPVALUE_SIZE;
         let userdata = self.userdata.len() as usize * EST_USERDATA_SIZE;
-        let threads = self.threads.len() as usize * EST_THREAD_SIZE;
+        let threads: usize = self.threads.iter().map(|(_, t, _)| thread_size(t)).sum();
         strings + tables + closures + upvalues + userdata + threads
     }
 
@@ -1225,11 +1239,15 @@ impl Gc {
     /// Sets threshold based on the estimate of reachable memory and the
     /// pause parameter. Matches PUC-Rio's `setthreshold` macro:
     /// `threshold = (estimate / 100) * gcpause`.
+    ///
+    /// wasmCraft: the estimate is measured here. The running one never takes off the bytes of the strings and tables that
+    /// were freed, so each threshold came out higher than the one before, until memory ran out.
     pub fn update_threshold(&mut self) {
-        let estimate = self.gc_state.estimate.max(self.estimate_memory());
-        self.gc_state.total_bytes = self.estimate_memory();
-        self.gc_state.gc_threshold =
-            (estimate / 100).saturating_mul(self.gc_state.gc_pause as usize);
+        let estimate = self.estimate_memory();
+        (self.gc_state.total_bytes, self.gc_state.estimate) = (estimate, estimate);
+        self.gc_state.gc_threshold = (estimate / 100)
+            .saturating_mul(self.gc_state.gc_pause as usize)
+            .min(estimate.saturating_add(MAX_GROWTH));
         if self.gc_state.gc_threshold < 4096 {
             self.gc_state.gc_threshold = 4096;
         }
@@ -1709,6 +1727,44 @@ mod tests {
     fn full_gc_does_not_crash() {
         let mut state = LuaState::new();
         let _ = state.full_gc();
+    }
+
+    #[test]
+    fn a_dead_string_made_again_before_its_sweep_survives() {
+        let mut state = LuaState::new();
+        state.gc.intern_string(b"made, dropped, made again");
+        while state.gc.gc_state.phase != GcPhase::SweepString {
+            state.gc_singlestep().unwrap();
+        }
+        let again = state.gc.intern_string(b"made, dropped, made again");
+        while state.gc.gc_state.phase != GcPhase::Finalize {
+            state.gc_singlestep().unwrap();
+        }
+        assert!(state.gc.string_arena.get(again).is_some());
+        assert_eq!(state.gc.intern_string(b"made, dropped, made again"), again);
+    }
+
+    /// Garbage doesn't raise the threshold: what a program holds stays about the same however long it runs.
+    #[test]
+    fn memory_stays_bounded() {
+        for body in [
+            // Long strings that die at once, made by the library alone.
+            "local s = string.rep('x', 2000 + i % 500)",
+            // As a screen redrawn over and over: tables of strings, thrown away.
+            "local t = {} for j = 1, 20 do t[j] = ('row ' .. i .. ' ' .. j):rep(10) end",
+            "local t = {} for j = 1, 200 do table.insert(t, j) end",
+        ] {
+            let mut lua = crate::Lua::new().unwrap();
+            lua.exec(&format!(
+                "most = 0
+                for i = 1, 60000 do
+                    {body}
+                    if i % 50 == 0 then most = math.max(most, collectgarbage('count')) end
+                end
+                assert(most < 3000, 'it held ' .. most .. ' KiB')"
+            ))
+            .unwrap();
+        }
     }
 
     #[test]
